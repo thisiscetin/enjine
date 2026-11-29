@@ -1,0 +1,29 @@
+[
+  { "name": "Spec Heart Expedition", "mana_cost": "{1}{G}", "types": ["enchantment"],
+    "abilities": [
+      { "triggered": { "when": { "enters": { "subject": { "each": "land", "controller": "you" } } },
+                       "effects": [{ "may": { "effects": [{ "add_counters": { "counter": "quest", "amount": 1, "to": "self" } }] } }] } },
+      { "activated": { "cost": [{ "remove_counters": { "count": 3, "counter": "quest", "self": true } }, "sacrifice"],
+                       "effects": [{ "search_library": { "for": { "types": ["land"], "supertypes": ["basic"] }, "count": 2,
+                                                         "put": "battlefield", "tapped": true } }] } }] },
+  { "name": "Spec Fading Verse", "mana_cost": "{W}{B}", "types": ["instant"],
+    "abilities": [{ "spell": { "targets": [{ "permanent": { "color_count": { "equal": 1 } } }],
+                               "effects": [{ "exile": { "to": { "target": 0 } } }] } }] },
+  { "name": "Spec Charge Prism Five", "mana_cost": "{2}", "types": ["artifact"], "keywords": ["sunburst"],
+    "abilities": [{ "mana": { "cost": [{ "remove_counters": { "count": 1, "counter": "charge", "self": true } }], "color": "any_one" } }] },
+  { "name": "Spec Point Arena", "mana_cost": "{3}", "types": ["artifact"],
+    "abilities": [{ "mana": { "cost": ["tap"], "produce": "{C}", "add_counters": { "counter": "point", "amount": 1 } } }] },
+  { "name": "Spec Shared Scrying", "mana_cost": "{3}{U}", "types": ["sorcery"],
+    "abilities": [{ "spell": { "effects": [{ "draw": { "amount": 2 } }, { "scry": { "amount": 1, "to": { "each": "player" } } }] } }] },
+  { "name": "Spec Thunder Echo", "mana_cost": "{X}{R}", "types": ["sorcery"],
+    "abilities": [{ "spell": { "effects": [{ "delayed_trigger": {
+      "when": { "step_begins": { "step": "end", "whose": "each" } },
+      "effects": [{ "deal_damage": { "amount": "x", "to": "each_opponent" } }] } }] } }] },
+  { "name": "Spec Void Hybrid Knight", "mana_cost": "{1}{C/W}", "types": ["creature"], "subtypes": ["eldrazi", "knight"],
+    "power": 2, "toughness": 2 },
+  { "name": "Spec Dino Splicer", "mana_cost": "{3}{G}", "types": ["sorcery"],
+    "abilities": [{ "spell": { "targets": [{ "creature": { "controller": "you" } }],
+                               "effects": [{ "create_token_copy": { "of": { "target": 0 }, "except": {
+                                 "types": ["creature"], "subtypes": ["dinosaur"], "colors": ["G"], "power": 6, "toughness": 6,
+                                 "keywords": ["trample"], "replace": ["types", "subtypes"] } } }] } }] }
+]

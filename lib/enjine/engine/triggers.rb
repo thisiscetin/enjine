@@ -105,7 +105,7 @@ module Enjine
       def repeats?(entry) = (entry["turn"] && !entry["once"]) || entry["game"] == true
 
       def delayed_memory(entry, facts)
-        { "results" => entry["results"], "watched" => entry["watched"], "triggering" => facts }.compact
+        { "results" => entry["results"], "watched" => entry["watched"], "triggering" => facts, "x" => entry["x"] }.compact
       end
 
       # CR 603.7d-e: its source and controller are those of the spell or ability that created it.
@@ -367,7 +367,7 @@ module Enjine
         obj.source = trigger["source"]
         obj.ability = trigger["ability"]
         obj.memory = Snapshot.deep_copy(trigger.fetch("memory", {})).merge("trigger_id" => trigger["id"])
-        obj.x = entered_x(trigger)
+        obj.x = trigger.dig("memory", "x") || entered_x(trigger) # CR 107.3n: a delayed trigger's X (Effects::DelayedTrigger)
         state.stack.unshift(obj.id)
         start_casting!(trigger["controller"], obj.id, "trigger", source: trigger["source"], ability: trigger["ability"])
       end

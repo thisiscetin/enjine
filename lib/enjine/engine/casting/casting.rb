@@ -308,17 +308,24 @@ module Enjine
                                    targets: obj.targets.flatten, during_resolution: ctx["no_priority"] == true)
       end
 
-      # The non-mana costs (CR 602.2b): its own ({T}, sacrifice it, exile it from the graveyard), then
-      # the chosen ones (sacrifice another creature, remove counters). A source sacrificed or exiled as a cost is
-      # remembered as it last existed (its counters, CR 608.2h).
+      # The non-mana costs (CR 602.2b): its own ({T}, exile it from the graveyard), the chosen ones (sacrifice
+      # another creature, remove counters) and a loyalty cost, then last the costs that take the source off the
+      # battlefield (sacrifice it, exile it). Costs may be paid in any order (CR 601.2h); this is the order in which
+      # all of them can be paid ("Remove three quest counters from this and sacrifice it"). A source sacrificed or
+      # exiled as a cost is remembered as it last existed (its counters, CR 608.2h).
       def pay_ability_costs!(ctx, obj)
         source = object(ctx["source"])
         ability = chars(source).ability(ctx["ability"])
-        obj.memory["source_counters"] = source.counters.dup if ability.costs.any? { Mechanics::Costs::LEAVING_SELF.include?(it.class) }
-        frame_costs(ctx).reject(&:mana?).each { it.pay!(self, source) } # the chosen option of a one_of (CR 601.2b)
+        leaving, staying = frame_costs(ctx).reject(&:mana?).partition { Mechanics::Costs.leaving_self?(it) }
+        staying.each { it.pay!(self, source) } # the chosen option of a one_of (CR 601.2b)
         pay_chosen_costs!(ctx)
-        return unless ability.kind == :loyalty
+        pay_loyalty_cost!(ctx, source, ability) if ability.kind == :loyalty
+        obj.memory["source_counters"] = source.counters.dup if ability.costs.any? { Mechanics::Costs.leaving_self?(it) }
+        leaving.each { it.pay!(self, source) }
+      end
 
+      # CR 606.4: a loyalty ability's cost puts or removes loyalty counters.
+      def pay_loyalty_cost!(ctx, source, ability)
         source.loyalty_turn = state.turn
         cost = ability.x_loyalty? ? -ctx["x"].to_i : ability.loyalty_cost
         cost.negative? ? remove_counters!(source, "loyalty", -cost) : add_counters!(source, "loyalty", cost)

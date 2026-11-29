@@ -742,12 +742,12 @@ Rules: CR 702.5a, CR 115.1b, CR 303.4a
 
 As this permanent enters, its controller may choose a permanent on the battlefield matching `of`; it enters as a copy of that permanent (its copiable values, with the `except` modifications) and its enter abilities trigger. `with_counters: true`: it also enters with the counters the copied permanent has. Choosing none: it enters as itself.
 
-Rules: CR 707.5, CR 707.9b, CR 614.1c, CR 614.12
+Rules: CR 707.5, CR 707.9b, CR 205.1a, CR 614.1c, CR 614.12
 
 | Parameter | Description |
 | --- | --- |
 | `of` | filter (the permanents it may copy) |
-| `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...]} |
+| `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...], "replace": ["types" | "subtypes" | "supertypes"]} |
 | `with_counters` | boolean |
 
 ```json
@@ -1264,9 +1264,9 @@ Rules: CR 606.3, CR 606.4, CR 606.5, CR 602.2b
 
 ## mana
 
-An activated mana ability: pay the cost, add the mana to your mana pool immediately. It does not use the stack and can be activated whenever you have priority. `produce`: the fixed mana (`amount` times). Or `color`: `amount` mana (default 1) of one color you choose as you activate it (`"any_one"`) or in any combination of colors (`"any"`); `colors` limits the choice. `"chosen"`: of the color chosen as this entered (choose_color). `spend_only` restricts how the mana can be spent. `only_if`: "Activate only if ...". `limit: "once_each_turn"`: "Activate only once each turn."
+An activated mana ability: pay the cost, add the mana to your mana pool immediately. It does not use the stack and can be activated whenever you have priority. `produce`: the fixed mana (`amount` times). Or `color`: `amount` mana (default 1) of one color you choose as you activate it (`"any_one"`) or in any combination of colors (`"any"`); `colors` limits the choice. `"chosen"`: of the color chosen as this entered (choose_color). `spend_only` restricts how the mana can be spent. `only_if`: "Activate only if ...". `limit: "once_each_turn"`: "Activate only once each turn." `add_counters`: it also puts counters on its own source ("Add {C}. Put a point counter on this").
 
-Rules: CR 605.1a, CR 605.3a, CR 605.3b, CR 106.1a, CR 106.4, CR 106.6, CR 607.2d, CR 602.5b
+Rules: CR 605.1a, CR 605.3a, CR 605.3b, CR 106.1a, CR 106.4, CR 106.6, CR 607.2d, CR 602.5b, CR 122.1
 
 | Parameter | Description |
 | --- | --- |
@@ -1278,6 +1278,7 @@ Rules: CR 605.1a, CR 605.3a, CR 605.3b, CR 106.1a, CR 106.4, CR 106.6, CR 607.2d
 | `spend_only` | {"spells": card spec, "abilities": card spec, "from" | "not_from": zone} |
 | `only_if` | condition: it can be activated only while it holds (CR 602.5b) |
 | `limit` | "once_each_turn" (CR 602.5b) |
+| `add_counters` | {"counter": name, "amount": integer (default 1)}: put on this permanent |
 
 ```json
 {

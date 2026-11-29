@@ -65,7 +65,7 @@ module Enjine
       end
     end
 
-    HYBRID = %r{\A([WUBRG2])/([WUBRG])\z}
+    HYBRID = %r{\A([WUBRG2C])/([WUBRG])\z}
 
     # A monocolored hybrid symbol such as {2/B} (CR 107.4e); its first component is the generic "2".
     def self.mono_hybrid?(symbol) = symbol.first.to_s == "2"
@@ -107,9 +107,10 @@ module Enjine
       Cost.new(generic: generic, colored: colored.freeze, x_symbols: x, hybrid: hybrid.compact.freeze)
     end
 
-    # A hybrid symbol (CR 107.4e), kept in its printed order: two-color such as {R/G} ([:R, :G]) or
-    # monocolored such as {2/B} ([:"2", :B]: one black mana or two mana of any type). Phyrexian symbols
-    # aren't supported (they are "unsupported mana symbol"s).
+    # A hybrid symbol (CR 107.4, 107.4e), kept in its printed order: two-color such as {R/G} ([:R, :G]),
+    # monocolored such as {2/B} ([:"2", :B]: one black mana or two mana of any type) or colorless such as {C/W}
+    # ([:C, :W]: one colorless or one white mana; it is white, CR 202.2d, and counts 1 for mana value, CR 202.3f).
+    # Phyrexian symbols aren't supported (they are "unsupported mana symbol"s).
     def self.hybrid_symbol(sym, errors, path)
       pair = HYBRID.match(sym).captures.map(&:to_sym)
       return pair.freeze if pair.uniq.size == 2

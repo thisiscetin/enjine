@@ -8,6 +8,32 @@ change the public API; the stable surface is described in
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-11-29
+
+### Added
+- Filters take `color_count` bounds (integers 0-5): "monocolored" `{"color_count": {"equal": 1}}`, "multicolored"
+  `{"at_least": 2}`, "colorless" `{"equal": 0}`, for targets, `spell` filters and `each` selectors (CR 105.2a-c).
+- Mana abilities may remove counters from their own source as a cost (`{"remove_counters": {"count": 1, "counter":
+  "charge", "self": true}}`: no choice, so CR 605.3a holds; without {T} it can be activated once per counter and
+  affordability counts each) and put counters on it (`"add_counters": {"counter": "point", "amount": 1}`, CR 605.1a).
+  Either makes a payment that used it irreversible.
+- Copy exceptions take `replace` (`["types", "subtypes", "supertypes"]`): the listed values set the copied ones instead
+  of adding to them ("except it's a 6/6 Dinosaur creature", CR 707.9b, 205.1a); without it they still add (CR 205.1b).
+  A later copy effect's `replace` wins over earlier additions.
+- Colorless hybrid mana symbols `{C/W}`, `{C/U}`, `{C/B}`, `{C/R}`, `{C/G}` in mana costs: paid with colorless mana or
+  the color, the card is that color, mana value 1 per symbol (CR 107.4, 107.4e, 202.2d, 202.3f).
+- `scry` and `surveil` take `to`: each named player does it with their own library, in APNAP order ("target player
+  scries X", CR 701.22a, 701.25a, 101.4). It was accepted and ignored before.
+
+### Fixed
+- An activated ability costing "remove N counters from this" (`remove_counters` with `self: true`) and "sacrifice
+  this" crashed (KeyError) when the sacrifice came first in the list: costs that take the source away (`sacrifice`,
+  `exile_self`) are now paid after the others, in activated abilities, `pay` effects and mana abilities (CR 601.2h,
+  602.2b). A sacrificed source's remembered counters are those it had as it left.
+- A delayed or reflexive triggered ability created by a spell or ability with X read X as 0; it now has the X of what
+  created it (CR 107.3n, 603.12).
+- `scry` and `surveil` ignored their `if` condition (CR 608.2c).
+
 ## [0.6.1] - 2026-11-29
 
 ### Fixed
@@ -316,7 +342,8 @@ Includes 0.4.0, which was tagged but never published to RubyGems.
 - `enjine` CLI: hot-seat and random play, `--validate`, `--verify`,
   `--random-deck`, save and load.
 
-[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/thisiscetin/enjine/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/thisiscetin/enjine/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/thisiscetin/enjine/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/thisiscetin/enjine/compare/v0.4.1...v0.5.0

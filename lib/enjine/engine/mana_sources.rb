@@ -50,6 +50,7 @@ module Enjine
       # whose ability costs mana isn't counted (it converts pool mana, CR 605.3a).
       def source_units(index, excluded, purpose = nil)
         by_source = Hash.new { |h, k| h[k] = [] }
+        repeats = {}
         all_mana_sources(index).each do |id, ref|
           next if excluded.include?(id)
 
@@ -59,9 +60,23 @@ module Enjine
 
           # Abilities that tap the permanent granting them (CR 602.2b) make mana once among them all.
           by_source[granter ? "granter:#{granter}" : id].concat(ability.outcomes(self, object(id)))
+          # CR 605.3a: one without {T} whose costs only remove counters from it can be activated again
+          repeats[id] = [repeats.fetch(id, 1), ability.repeats(object(id), mana_ability_costs(ref, ability))].max unless granter
         end
-        units = by_source.values.flat_map { |options| Array.new(options.map(&:size).max) { options.flatten.uniq } }
+        units = by_source.flat_map do |key, options|
+          Array.new(options.map(&:size).max.to_i * repeats.fetch(key, 1)) { options.flatten.uniq }
+        end
         as_any_type(units, purpose)
+      end
+
+      # A mana ability without {T} that removes counters from its source can be activated again after this activation
+      # (ManaAbility#repeats, CR 605.3a): the units of mana those later activations could add.
+      def units_after_activating(id, ref, ability)
+        left = ability.repeats(object(id), mana_ability_costs(ref, ability)) - 1
+        return [] unless left.positive? && ability.spend_only.nil?
+
+        outcomes = ability.outcomes(self, object(id))
+        Array.new(left * outcomes.map(&:size).max.to_i) { outcomes.flatten.uniq }
       end
 
       # Bipartite matching (augmenting paths): can every colored or hybrid symbol (the list of types
@@ -141,9 +156,18 @@ module Enjine
         from = mana_provenance(id) # before a cost sacrifices it (a Treasure)
         record_activation!("source" => id, "ability" => ability_ref) if ability.per_turn
         pay_from_pool!(index, ability.mana_cost, id) if ability.mana_cost
-        mana_ability_costs(ability_ref, ability).each { |cost| cost.pay!(self, obj) }
+        Mechanics::Costs.payment_order(mana_ability_costs(ability_ref, ability)).map(&:first).each do |cost| # CR 601.2h
+          cost.respond_to?(:pay_at_once!) ? cost.pay_at_once!(self, obj) : cost.pay!(self, obj)
+        end
         produced = chosen || ability.outcomes(self, obj).first # CR 605.3b: a fixed amount is counted as it resolves
         add_mana!(index, produced, id, restriction: ability.spend_only&.data, from: from)
+        add_mana_ability_counters!(index, obj, ability)
+      end
+
+      # "Add {C}. Put a point counter on this" (CR 605.1a, 122.1): the counters go on the source if it's still there.
+      def add_mana_ability_counters!(index, obj, ability)
+        kind, amount = ability.add_counters
+        add_counters!(obj, kind, amount, by_player: index) if kind && state.battlefield.include?(obj.id)
       end
 
       # Whether the mana in the pool (unrestricted) can pay `cost` (a mana ability's mana cost, CR 605.3a).

@@ -179,10 +179,8 @@ module Enjine
         end
       end
 
-      # A mana ability whose costs include more than {T} and mana (a sacrifice, life, a discard) can't be undone.
-      def irreversible_mana_ability?(id, ref)
-        chars(id).ability(ref).costs.any? { !it.is_a?(Mechanics::Costs::Tap) && !it.is_a?(Mechanics::Costs::TapGranter) && !it.mana? }
-      end
+      # A mana ability that can't be undone (Abilities::ManaAbility#irreversible?).
+      def irreversible_mana_ability?(id, ref) = chars(id).ability(ref).irreversible?
 
       def reserved_for_cost?(frame, id, ref)
         return true if id == payment_excluded_source(frame)
@@ -213,7 +211,8 @@ module Enjine
           produced.each { pool[it] += 1 }
         end
         used = [id, tapped_granter(option[:ability], ability)].compact
-        payable_with?(frame, remaining_cost(frame["remaining"]), pool, payment_reserved(frame) + used, restricted: rest)
+        later = units_after_activating(id, option[:ability], ability) # ManaSources: it may be activated again
+        payable_with?(frame, remaining_cost(frame["remaining"]), pool, payment_reserved(frame) + used, restricted: rest, extra: later)
       end
 
       # CR 605.3: activating a mana ability while paying. One whose costs include more than {T} (a
@@ -232,13 +231,13 @@ module Enjine
 
       # Whether `cost` can be paid from `pool` (and the `restricted` pool) plus the player's untapped
       # sources, minus `excluded` and a source the ability taps for its own cost, for the payment `frame`.
-      def payable_with?(frame, cost, pool, excluded, restricted:)
+      def payable_with?(frame, cost, pool, excluded, restricted:, extra: [])
         return true if cost.mana_value.zero?
 
         index = frame["player"]
         excluded = [*excluded, payment_excluded_source(frame)].compact
         purpose = payment_purpose(frame)
-        units = pool_units(index, pool, purpose, restricted) + source_units(index, excluded, purpose) +
+        units = extra + pool_units(index, pool, purpose, restricted) + source_units(index, excluded, purpose) +
                 convoke_units(index, purpose, excluded) + # CR 702.51a (Engine::AltCasting)
                 waterbend_units(index, purpose, excluded) # CR 701.67a (Engine::Waterbending)
         covers?(cost, units)

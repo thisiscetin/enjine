@@ -17,7 +17,7 @@ module Enjine
                                "`except` modifications) and its enter abilities trigger. `with_counters: true`: it " \
                                "also enters with the counters the copied permanent has. Choosing none: it enters as " \
                                "itself.",
-                  rules: %w[707.5 707.9b 614.1c 614.12],
+                  rules: %w[707.5 707.9b 205.1a 614.1c 614.12],
                   params: { "of" => "filter (the permanents it may copy)", "except" => Mechanics::CopyExcept::PARAM,
                             "with_counters" => "boolean" },
                   example: { "enter_as_copy" => { "of" => { "permanent" => { "any_of" => %w[artifact creature] } },

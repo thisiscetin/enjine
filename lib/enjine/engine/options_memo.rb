@@ -94,7 +94,10 @@ module Enjine
           ids = sources.map(&:first)
           helpers = state.battlefield.count { |id| (obj = object(id)).controller == index && !obj.tapped && !ids.include?(id) }
           pl.mana_pool.sum { |_, n| [n, 0].max } + pl.restricted_mana.size + (2 * helpers) +
-            sources.sum { |id, ref| chars(id).ability(ref).outcomes(self, object(id)).map(&:size).max.to_i }
+            sources.sum do |id, ref| # one without {T} may be activated again (ManaAbility#repeats, CR 605.3a)
+              ability = chars(id).ability(ref)
+              ability.outcomes(self, object(id)).map(&:size).max.to_i * ability.repeats(object(id), mana_ability_costs(ref, ability))
+            end
         end
       end
 

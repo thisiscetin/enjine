@@ -10,8 +10,9 @@ module Enjine
                   description: "Remove `count` counters (of kind `counter`, or any kind) from among permanents you " \
                                "control matching `filter` (default creature), one counter per choice. Removed as " \
                                "it becomes cast. `self: true`: only from this permanent (\"Remove two counters from " \
-                               "Ghost-Spider\").",
-                  rules: %w[602.2b 601.2h 118.3 122.1],
+                               "Ghost-Spider\"). With `self: true` and a `counter` kind it needs no choice, so a mana " \
+                               "ability may have it (\"Remove a charge counter from this: Add one mana of any color\").",
+                  rules: %w[602.2b 601.2h 118.3 122.1 605.3a],
                   params: { "count" => "integer", "filter" => "filter (default creature)", "counter" => "counter name (optional)",
                             "self" => "true: from this permanent only" },
                   example: { "remove_counters" => { "count" => 3 } }
@@ -46,6 +47,15 @@ module Enjine
         def pay_chosen!(engine, _object, entries)
           entries.each { engine.remove_counters!(engine.object(it["object"]), it["counter"], 1) }
         end
+
+        # "Remove a charge counter from this" names both the permanent and the kind, so paying it needs no choice: a
+        # mana ability may have it (CR 605.3a), and pays it at once with #pay_at_once!.
+        def at_once? = @self && !@counter.nil?
+
+        def pay_at_once!(engine, object) = engine.remove_counters!(object, @counter, count)
+
+        # How many times it could be paid now (a mana ability without {T} may be activated again, CR 605.3a).
+        def times_payable(object) = object.counters.fetch(@counter, 0) / count
 
         def to_s = "Remove #{count} #{"#{@counter} " if @counter}counters from #{@self ? "this" : "among #{what}s you control"}"
       end

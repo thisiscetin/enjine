@@ -107,6 +107,8 @@ module Enjine
       #   {"creature": {"saddled": true}}                saddled this turn (CR 702.171b)
       #   {"creature": {"entered_this_turn": true}}      entered the battlefield this turn
       #   {"spell": {"single_target": true}}             a spell with a single target (CR 115.7)
+      #   {"creature": {"color_count": {"equal": 1}}}    monocolored (1), multicolored ({"at_least": 2}), colorless (0)
+      #                                                  (CR 105.2a-c); fixed integer bounds, matched like a color
       class Restricted
         TYPES = %w[artifact battle creature enchantment kindred land planeswalker instant sorcery].freeze
         BOOLEANS = %w[other attacking blocking tapped token modified transformed prepared saddled entered_this_turn
@@ -115,7 +117,7 @@ module Enjine
         TYPE_LISTS = %w[not any_of types].freeze
         NAME_LISTS = %w[subtypes not_subtypes supertypes not_supertypes attached_subtypes].freeze
         KEYWORD_LISTS = %w[keywords not_keywords].freeze
-        KEYS = (%w[controller owner counters colors name] + BOOLEANS + RANGES + TYPE_LISTS + NAME_LISTS + KEYWORD_LISTS).freeze
+        KEYS = (%w[controller owner counters colors color_count name] + BOOLEANS + RANGES + TYPE_LISTS + NAME_LISTS + KEYWORD_LISTS).freeze
         # Lists that may be "chosen": the choice remembered under that memory key (CR 607.2d). "name" is only
         # "chosen" ("with the chosen name", CR 201.4).
         CHOSEN = { "colors" => "chosen_color", "types" => "chosen_card_type", "not" => "chosen_card_type",
@@ -147,7 +149,7 @@ module Enjine
             errors << "#{path}.colors: must be a non-empty list of W, U, B, R, G (any of them) or \"chosen\""
           end
           errors << "#{path}.name: must be \"chosen\"" unless [nil, "chosen"].include?(params["name"])
-          new(base, params, ranges)
+          new(base, params, ranges, color_count(params, errors, path))
         end
 
         def self.validate_lists(params, errors, path)
@@ -196,12 +198,27 @@ module Enjine
           range.to_h { |key, n| [key, Amount.build(n, errors, "#{path}.#{key}", targets_count: 0, min: -1_000)] }
         end
 
+        # "Monocolored" / "multicolored" / "colorless" (CR 105.2a-c): bounds on the number of colors, fixed integers
+        # so the layer pass can match them (a characteristic, CR 105.2, not a live value).
+        def self.color_count(params, errors, path)
+          range = params["color_count"]
+          return nil if range.nil?
+
+          ok = range.is_a?(Hash) && !range.empty? && (range.keys - BOUNDS).empty? &&
+               range.values.all? { it.is_a?(Integer) && it.between?(0, 5) }
+          return range.transform_keys(&:to_s).freeze if ok
+
+          errors << "#{path}.color_count: must be {\"at_least\": n}, {\"at_most\": n} and/or {\"equal\": n} (n: 0-5)"
+          nil
+        end
+
         def self.build_ranges(params, errors, path)
           RANGES.filter_map { |key| [key, validate_range(params[key], errors, "#{path}.#{key}")] if params.key?(key) }.to_h
         end
 
-        def initialize(base, params, ranges = {})
+        def initialize(base, params, ranges = {}, color_count = nil)
           @base = base
+          @color_count = color_count
           @controller = params["controller"]
           @other = params["other"] == true
           @params = params
@@ -263,7 +280,7 @@ module Enjine
           words.concat(chosen_words)
           words << (@lists["any_of"].empty? ? base.primitive_name.tr("_", " ") : @lists["any_of"].join(" or "))
           words.concat(ownership_words)
-          words.concat(@ranges.map { |key, range| "with #{key.tr("_", " ")} #{range_words(range)}" })
+          words.concat(range_list_words)
           words << "with a #{@lists["attached_subtypes"].join(" or ")} attached" unless @lists["attached_subtypes"].empty?
           (words + [counter_words, ("with a single target" if @params["single_target"])] + keyword_words).compact.join(" ")
         end
@@ -283,6 +300,11 @@ module Enjine
         def ownership_words
           [{ "you" => "you control", "opponent" => "an opponent controls" }[@controller],
            { "you" => "you own", "opponent" => "an opponent owns" }[@params["owner"]]]
+        end
+
+        def range_list_words
+          words = @ranges.map { |key, range| "with #{key.tr("_", " ")} #{range_words(range)}" }
+          @color_count ? words << "with number of colors #{range_words(@color_count)}" : words
         end
 
         def range_words(range) = range.map { |k, n| format(RANGE_WORDS.fetch(k), n) }.join(" and ")
@@ -343,6 +365,7 @@ module Enjine
           return false if c.subtypes.intersect?(@lists["not_subtypes"]) || c.supertypes.intersect?(@lists["not_supertypes"])
           return false unless (@lists["supertypes"] - c.supertypes).empty?
           return false if @colors && !c.colors.intersect?(@colors) # CR 105.2
+          return false if @color_count && !in_range?(c.colors.size, @color_count) # CR 105.2a-c
           return false unless keywords_ok?(c.keywords)
           return false if !@params["token"].nil? && facts.token != @params["token"]
           return false if @params["modified"] == false && Counters.any?(facts.counters)

@@ -95,7 +95,7 @@ module Enjine
                                "not counters, status or other effects), with the `except` modifications. The tokens " \
                                "are the effect's result, for later effects such as granting haste or a delayed " \
                                "sacrifice.",
-                  rules: %w[707.2 707.8 707.9a 707.9b 111.1 614.1c],
+                  rules: %w[707.2 707.8 707.9a 707.9b 205.1a 205.1b 111.1 614.1c],
                   params: { "of" => "selector (what to copy)", "amount" => "amount (default 1)", "tapped" => "boolean",
                             "except" => CopyExcept::PARAM, "to" => "selector (default \"you\")" },
                   example: { "create_token_copy" => { "of" => { "target" => 0 }, "except" => { "legendary" => false } } }

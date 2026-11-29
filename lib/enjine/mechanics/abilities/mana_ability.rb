@@ -77,21 +77,23 @@ module Enjine
                                "(`\"any_one\"`) or in any combination of colors (`\"any\"`); `colors` limits " \
                                "the choice. `\"chosen\"`: of the color chosen as this entered (choose_color). " \
                                "`spend_only` restricts how the mana can be spent. `only_if`: \"Activate only if ...\". " \
-                               "`limit: \"once_each_turn\"`: \"Activate only once each turn.\"",
-                  rules: %w[605.1a 605.3a 605.3b 106.1a 106.4 106.6 607.2d 602.5b],
+                               "`limit: \"once_each_turn\"`: \"Activate only once each turn.\" `add_counters`: it also " \
+                               "puts counters on its own source (\"Add {C}. Put a point counter on this\").",
+                  rules: %w[605.1a 605.3a 605.3b 106.1a 106.4 106.6 607.2d 602.5b 122.1],
                   params: { "cost" => "list of costs (e.g. [\"tap\"])",
                             "produce" => "mana symbols added, e.g. \"{G}\" or \"{C}{C}\"",
                             "amount" => "amount (default 1; with produce: how many times)",
                             "color" => CHOICES.join(" | "), "colors" => "list of colors to choose from (default all five)",
                             "spend_only" => "{\"spells\": card spec, \"abilities\": card spec, \"from\" | \"not_from\": zone}",
                             "only_if" => "condition: it can be activated only while it holds (CR 602.5b)",
-                            "limit" => "\"once_each_turn\" (CR 602.5b)" },
+                            "limit" => "\"once_each_turn\" (CR 602.5b)",
+                            "add_counters" => "{\"counter\": name, \"amount\": integer (default 1)}: put on this permanent" },
                   example: { "mana" => { "cost" => ["tap"], "produce" => "{C}" } }
 
         attr_reader :costs, :produce, :color, :colors, :amount, :spend_only
 
         def self.build(params, errors, path, **)
-          Mechanics.check_keys(params, %w[cost produce amount color colors spend_only only_if limit], errors, path)
+          Mechanics.check_keys(params, %w[cost produce amount color colors spend_only only_if limit add_counters], errors, path)
           costs = build_costs(Mechanics.fetch_param(params, :cost), errors, path)
           raw = Mechanics.fetch_param(params, :produce)
           color = Mechanics.fetch_param(params, :color)
@@ -106,7 +108,24 @@ module Enjine
           only_if = raw_if && Condition.build(raw_if, errors, "#{path}.only_if")
           new(costs.compact.freeze, produce, color: color, colors: build_colors(params, color, errors, path),
                                              amount: amount, spend_only: spend_only, only_if: only_if,
-                                             per_turn: build_limit(params, errors, path))
+                                             per_turn: build_limit(params, errors, path),
+                                             add_counters: build_add_counters(params, errors, path))
+        end
+
+        # "Put a point counter on this" as part of the effect (CR 605.1a: a mana ability may do more than add mana):
+        # [counter, amount] or nil.
+        def self.build_add_counters(params, errors, path)
+          raw = Mechanics.fetch_param(params, :add_counters)
+          return nil if raw.nil?
+
+          amount = raw.is_a?(Hash) ? raw.fetch("amount", 1) : nil
+          if raw.is_a?(Hash) && (raw.keys - %w[counter amount]).empty? && raw["counter"].is_a?(String) &&
+             !Counters.error(raw["counter"]) && amount.is_a?(Integer) && amount.positive?
+            return [raw["counter"], amount].freeze
+          end
+
+          errors << "#{path}.add_counters: must be {\"counter\": counter name, \"amount\": integer >= 1}"
+          nil
         end
 
         # CR 605.3a: a mana ability is paid for and resolves at once, so none of its costs can wait for a
@@ -129,7 +148,10 @@ module Enjine
           end
         end
 
+        # "Remove a charge counter from this" needs no choice (Costs::RemoveCounters#at_once?).
         def self.choosing_cost?(cost)
+          return false if cost.respond_to?(:at_once?) && cost.at_once?
+
           cost.respond_to?(:choices_needed) || (cost.respond_to?(:x?) && cost.x?) ||
             (cost.respond_to?(:mana_cost) && cost.mana_cost.hybrid.any? { Mana.mono_hybrid?(it) })
         end
@@ -153,8 +175,10 @@ module Enjine
           COLORS
         end
 
-        def initialize(costs, produce, color: nil, colors: COLORS, amount: nil, spend_only: nil, only_if: nil, per_turn: nil)
+        def initialize(costs, produce, color: nil, colors: COLORS, amount: nil, spend_only: nil, only_if: nil, per_turn: nil,
+                       add_counters: nil)
           super()
+          @add_counters = add_counters
           @per_turn = per_turn
           @costs = costs
           @produce = produce
@@ -180,6 +204,23 @@ module Enjine
           return false if @only_if && !@only_if.true?(engine, EffectContext.new(object.controller, object.id, nil, nil))
 
           bound.all? { |c| c.payable?(engine, object) } && (mana_cost.nil? || engine.pool_covers?(object.controller, mana_cost))
+        end
+
+        # [counter, amount] it puts on its source as it resolves, or nil.
+        attr_reader :add_counters
+
+        # One whose costs include more than {T} and mana (a sacrifice, life, a discard, removing counters) or that puts
+        # counters on its source can't be undone (CR 734.1 rewinds only tapping and mana).
+        def irreversible?
+          !add_counters.nil? || costs.any? { !it.is_a?(Costs::Tap) && !it.is_a?(Costs::TapGranter) && !it.mana? }
+        end
+
+        # How many times it could be activated in a row now, for affordability: once, unless every cost is removing
+        # counters from it (no {T}, CR 605.3a), then as many times as the counters last.
+        def repeats(object, bound = costs)
+          return 1 if bound.empty? || !bound.all? { it.respond_to?(:at_once?) && it.at_once? }
+
+          bound.map { it.times_payable(object) }.min
         end
 
         # How many times it may be activated each turn (nil: no limit, CR 602.5b); kept by Engine#record_activation!.
@@ -222,6 +263,7 @@ module Enjine
                    "#{" (#{colors.join("/")})" unless colors == COLORS}"
                  end
           "#{costs.join(", ")}: #{what}.#{" #{spend_only.to_s.capitalize}." if spend_only}" \
+            "#{" Put #{add_counters[1]} #{add_counters[0]} counter(s) on this." if add_counters}" \
             "#{" Activate only if #{@only_if}." if @only_if}#{" Activate only once each turn." if per_turn}"
         end
       end

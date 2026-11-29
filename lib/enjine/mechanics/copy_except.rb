@@ -5,11 +5,20 @@ module Enjine
     # The exceptions of a copy effect (CR 707.9a-b), e.g. {"legendary": false} ("except it isn't
     # legendary") or {"keywords": ["menace"]} ("except it has menace"). They become part of the copy's
     # copiable values, so a copy of the copy has them too (CR 707.2). See Engine::Copies.
+    #
+    # Types, subtypes and supertypes are added to the copied ones ("in addition to its other types", CR 205.1b).
+    # `replace` lists those that instead replace the copied values ("except it's a 4/4 Dragon creature": the
+    # creature type and card type are set, CR 707.9b, 205.1a): {"types": ["creature"], "subtypes": ["dragon"],
+    # "replace": ["types", "subtypes"]}. Set subtypes replace the creature types; other subtypes stay unless the
+    # types are set too.
     module CopyExcept
-      KEYS = %w[legendary keywords types subtypes supertypes name power toughness colors].freeze
+      KEYS = %w[legendary keywords types subtypes supertypes name power toughness colors replace].freeze
+      # The lists `replace` may name (CR 205.1a: an effect that sets a card type, subtype or supertype).
+      REPLACEABLE = %w[types subtypes supertypes].freeze
       LISTS = { "keywords" => :keyword, "types" => :type, "supertypes" => :supertype }.freeze
       PARAM = "{\"legendary\": false, \"keywords\": [...], \"types\": [...], \"subtypes\": [...], " \
-              "\"supertypes\": [...], \"name\": ..., \"power\": n, \"toughness\": n, \"colors\": [...]}"
+              "\"supertypes\": [...], \"name\": ..., \"power\": n, \"toughness\": n, \"colors\": [...], " \
+              "\"replace\": [\"types\" | \"subtypes\" | \"supertypes\"]}"
 
       module_function
 
@@ -26,6 +35,7 @@ module Enjine
         out["subtypes"] = subtypes(raw["subtypes"], errors, "#{path}.subtypes") if raw.key?("subtypes")
         values(raw, out, errors, path)
         out["colors"] = colors(raw["colors"], errors, "#{path}.colors") if raw.key?("colors")
+        out["replace"] = replace(raw, errors, "#{path}.replace") if raw.key?("replace")
         out.freeze
       end
 
@@ -39,6 +49,14 @@ module Enjine
           errors << "#{path}.#{key}: must be an integer" unless raw[key].is_a?(Integer)
           out[key] = raw[key]
         end
+      end
+
+      # CR 205.1a: the listed values are set, replacing the copied ones; each must be given in the exceptions.
+      def replace(raw, errors, path)
+        list = raw["replace"]
+        ok = list.is_a?(Array) && !list.empty? && list.uniq == list && list.all? { REPLACEABLE.include?(it) && raw.key?(it) }
+        errors << "#{path}: must list some of #{REPLACEABLE.join(", ")}, each also given in the exceptions" unless ok
+        ok ? list.map(&:to_s).freeze : [].freeze
       end
 
       def names(list, category, errors, path)
@@ -65,7 +83,9 @@ module Enjine
         bits = []
         bits << "not legendary" if except["legendary"] == false
         %w[name power toughness].each { bits << "#{it} #{except[it]}" if except.key?(it) }
-        %w[keywords types subtypes supertypes colors].each { bits << "#{it} #{except[it].join("/")}" if except[it] }
+        %w[keywords types subtypes supertypes colors].each do |key|
+          bits << "#{"only " if except["replace"]&.include?(key)}#{key} #{except[key].join("/")}" if except[key]
+        end
         " (except #{bits.join(", ")})"
       end
     end

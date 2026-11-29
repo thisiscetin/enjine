@@ -4,13 +4,35 @@ module Enjine
   module Mechanics
     module Effects
       # Scry N / surveil N (CR 701.22, 701.25): look at the top N, put each on the top or away
-      # (bottom / graveyard), then order the ones kept on top.
+      # (bottom / graveyard), then order the ones kept on top. `to` names who does it ("target player scries 2"):
+      # each of them in turn, in APNAP order (CR 101.4), with their own library.
       class LookAtTop < ChoiceEffect
         def self.default_to = "you"
         def self.away = raise(NotImplementedError)
 
         def run(engine, ctx, locals)
-          index = ctx.controller
+          return :done unless locals.key?("amount") || condition.nil? || condition.true?(engine, ctx) # CR 608.2c, once
+
+          players = locals["players"] || who(engine, ctx)
+          locals["players"] = players unless players == [ctx.controller] # only "you": nothing to remember
+          while (turn = locals.fetch("turn", 0)) < players.size
+            return :wait if run_for(engine, ctx, locals, players[turn]) == :wait
+            break if players.size == 1
+
+            locals["turn"] = turn + 1
+            locals.delete("seen")
+            locals.delete("answers")
+          end
+          :done
+        end
+
+        # The players it names, in APNAP order (CR 101.4).
+        def who(engine, ctx)
+          named = players(engine, ctx).uniq
+          engine.turn_order_from_active.select { named.include?(it) }
+        end
+
+        def run_for(engine, ctx, locals, index)
           locals["amount"] ||= amount_for(engine, ctx)
           seen = (locals["seen"] ||= engine.player(index).library.first(locals["amount"]))
           decided = answers(locals).reject { it["type"] == "order" }
@@ -43,8 +65,10 @@ module Enjine
       # Scry N (CR 701.22).
       class Scry < LookAtTop
         primitive :effect, :scry, description: "Look at the top `amount` cards of your library; put any number on the " \
-                                               "bottom and the rest on top in any order.",
-                                  rules: %w[701.22a], params: { "amount" => "integer" }, example: { "scry" => { "amount" => 2 } }
+                                               "bottom and the rest on top in any order. `to`: who scries (default " \
+                                               "\"you\"; e.g. {\"target\": 0} for \"target player scries\"), each in turn.",
+                                  rules: %w[701.22a 101.4], params: { "amount" => "integer", "to" => "selector of players (default you)" },
+                                  example: { "scry" => { "amount" => 2 } }
         def self.away = "bottom"
 
         def place(engine, index, tops, bottoms)
@@ -57,8 +81,10 @@ module Enjine
       # Surveil N (CR 701.25).
       class Surveil < LookAtTop
         primitive :effect, :surveil, description: "Look at the top `amount` cards of your library; put any number into " \
-                                                  "your graveyard and the rest on top in any order.",
-                                     rules: %w[701.25a], params: { "amount" => "integer" },
+                                                  "your graveyard and the rest on top in any order. `to`: who " \
+                                                  "surveils (default \"you\"), each in turn.",
+                                     rules: %w[701.25a 101.4],
+                                     params: { "amount" => "integer", "to" => "selector of players (default you)" },
                                      example: { "surveil" => { "amount" => 2 } }
         def self.away = "graveyard"
 

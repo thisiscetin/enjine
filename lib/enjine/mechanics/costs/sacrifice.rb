@@ -50,6 +50,13 @@ module Enjine
       # The costs that take the permanent itself off the battlefield (CR 113.6m: not from another zone).
       LEAVING_SELF = [SacrificeSelf, ExileSelf].freeze
 
+      # Whether paying `cost` takes the source itself off the battlefield: such costs are paid after the others
+      # (CR 601.2h: any order), so a cost that needs the permanent (remove counters from it) is paid while it's there.
+      def self.leaving_self?(cost) = LEAVING_SELF.include?(cost.class)
+
+      # `costs` in an order in which all of them can be paid: those that take the source away last (stable).
+      def self.payment_order(costs) = costs.each_with_index.sort_by { |cost, i| [leaving_self?(cost) ? 1 : 0, i] }
+
       # "Sacrifice a creature" / "Sacrifice another creature or artifact" as a cost (CR 701.21a, 601.2h).
       # The permanent is chosen while casting and sacrificed as the spell or ability becomes cast; what
       # it was (types, subtypes, power) is kept for "if you sacrificed a Klingon this way" (CR 608.2h).

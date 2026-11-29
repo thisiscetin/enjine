@@ -278,7 +278,7 @@ Rules: CR 707.2, CR 707.4, CR 613.2a, CR 613.7, CR 611.2a, CR 514.2
 | --- | --- |
 | `to` | selector (the permanents that become copies) |
 | `of` | selector (what they copy) |
-| `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...]} |
+| `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...], "replace": ["types" | "subtypes" | "supertypes"]} |
 | `duration` | end_of_turn | until_your_next_turn | permanent |
 
 ```json
@@ -688,7 +688,7 @@ Rules: CR 707.10, CR 707.10a, CR 707.10b, CR 707.10c, CR 707.10f, CR 608.3f
 | `amount` | amount (default 1) |
 | `new_targets` | boolean |
 | `to` | selector (default "you") |
-| `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...]} |
+| `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...], "replace": ["types" | "subtypes" | "supertypes"]} |
 
 ```json
 {
@@ -829,14 +829,14 @@ Rules: CR 111.1, CR 111.10, CR 701.7a, CR 704.5d, CR 508.4, CR 506.3b, CR 707.2
 
 For each object `of` refers to (a permanent, a card in any zone, or the source with "self"), the referenced players (default: you) each create `amount` tokens that are copies of it: its copiable values (its card as modified by other copy effects, not counters, status or other effects), with the `except` modifications. The tokens are the effect's result, for later effects such as granting haste or a delayed sacrifice.
 
-Rules: CR 707.2, CR 707.8, CR 707.9a, CR 707.9b, CR 111.1, CR 614.1c
+Rules: CR 707.2, CR 707.8, CR 707.9a, CR 707.9b, CR 205.1a, CR 205.1b, CR 111.1, CR 614.1c
 
 | Parameter | Description |
 | --- | --- |
 | `of` | selector (what to copy) |
 | `amount` | amount (default 1) |
 | `tapped` | boolean |
-| `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...]} |
+| `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...], "replace": ["types" | "subtypes" | "supertypes"]} |
 | `to` | selector (default "you") |
 
 ```json
@@ -920,7 +920,7 @@ Rules: CR 120.3a, CR 120.3c, CR 120.3e, CR 120.6, CR 120.4a, CR 120.10
 
 Creates a delayed triggered ability with the controller and source of the resolving spell or ability. It triggers only once, the next time `when` happens (e.g. {"step_begins": {"step": "end", "whose": "each"}} for the next end step). Its `effects` may use {"result": n} for what earlier effects of the creating list moved or created (n below its position); those objects are affected only if they are still where they were put. Its own effects are numbered on from there.
 
-Rules: CR 603.7a, CR 603.7b, CR 603.7c, CR 603.7d, CR 603.7e
+Rules: CR 603.7a, CR 603.7b, CR 603.7c, CR 603.7d, CR 603.7e, CR 107.3n
 
 | Parameter | Description |
 | --- | --- |
@@ -1927,7 +1927,7 @@ Rules: CR 701.70a
 
 Creates a reflexive triggered ability ("when you do, ...") that triggers immediately, with the controller and source of the resolving spell or ability. Its `targets` are chosen as it's put on the stack; its `effects` may name the results of earlier effects of the creating list ({"result": n} / {"this_way": n} with n below its position) and their own, numbered on from there. With `if`, it triggers only when the condition holds ("when excess damage is dealt this way").
 
-Rules: CR 603.12, CR 603.12a, CR 603.7d, CR 603.7e, CR 603.3d
+Rules: CR 603.12, CR 603.12a, CR 603.7d, CR 603.7e, CR 603.3d, CR 107.3n
 
 | Parameter | Description |
 | --- | --- |
@@ -2216,13 +2216,14 @@ Rules: CR 701.21a, CR 101.4, CR 118.3
 
 ## scry
 
-Look at the top `amount` cards of your library; put any number on the bottom and the rest on top in any order.
+Look at the top `amount` cards of your library; put any number on the bottom and the rest on top in any order. `to`: who scries (default "you"; e.g. {"target": 0} for "target player scries"), each in turn.
 
-Rules: CR 701.22a
+Rules: CR 701.22a, CR 101.4
 
 | Parameter | Description |
 | --- | --- |
 | `amount` | integer |
+| `to` | selector of players (default you) |
 
 ```json
 {
@@ -2410,13 +2411,14 @@ Rules: CR 720.3a, CR 720.3b
 
 ## surveil
 
-Look at the top `amount` cards of your library; put any number into your graveyard and the rest on top in any order.
+Look at the top `amount` cards of your library; put any number into your graveyard and the rest on top in any order. `to`: who surveils (default "you"), each in turn.
 
-Rules: CR 701.25a
+Rules: CR 701.25a, CR 101.4
 
 | Parameter | Description |
 | --- | --- |
 | `amount` | integer |
+| `to` | selector of players (default you) |
 
 ```json
 {

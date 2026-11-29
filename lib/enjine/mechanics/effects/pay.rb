@@ -104,7 +104,7 @@ module Enjine
             engine.begin_payment!(payer_obj.controller, mana, ctx.object, waterbend: bend.positive? ? bend : nil)
             return :wait
           end
-          variant.each_with_index do |cost, i|
+          Costs.payment_order(variant).each do |cost, i| # the source leaves last (CR 601.2h)
             next if cost.mana?
 
             if cost.respond_to?(:choices_needed) # a chosen creature type was "paid" as it was chosen

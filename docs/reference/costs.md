@@ -284,9 +284,9 @@ Rules: CR 119.4, CR 119.4b, CR 118.3b, CR 601.2b, CR 107.3a, CR 702.21a
 
 ## remove_counters
 
-Remove `count` counters (of kind `counter`, or any kind) from among permanents you control matching `filter` (default creature), one counter per choice. Removed as it becomes cast. `self: true`: only from this permanent ("Remove two counters from Ghost-Spider").
+Remove `count` counters (of kind `counter`, or any kind) from among permanents you control matching `filter` (default creature), one counter per choice. Removed as it becomes cast. `self: true`: only from this permanent ("Remove two counters from Ghost-Spider"). With `self: true` and a `counter` kind it needs no choice, so a mana ability may have it ("Remove a charge counter from this: Add one mana of any color").
 
-Rules: CR 602.2b, CR 601.2h, CR 118.3, CR 122.1
+Rules: CR 602.2b, CR 601.2h, CR 118.3, CR 122.1, CR 605.3a
 
 | Parameter | Description |
 | --- | --- |

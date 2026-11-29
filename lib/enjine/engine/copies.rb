@@ -41,14 +41,18 @@ module Enjine
       # What a copy of `obj` gets: [card id, exceptions] (CR 707.2, 707.3).
       def copiable_values(obj) = [obj.card, copy_exceptions(obj) || {}]
 
-      # 707.9b: exceptions of a later copy effect apply on top of those it copied.
+      # 707.9b: exceptions of a later copy effect apply on top of those it copied. A list the later one sets
+      # (`replace`, CR 205.1a) replaces the earlier list; otherwise the lists add up (CR 205.1b).
       def self.merge_except(old, new)
         old ||= {}
-        merged = old.merge(new.except("keywords", "types", "subtypes", "supertypes"))
+        merged = old.merge(new.except("keywords", "types", "subtypes", "supertypes", "replace"))
+        setting = Array(new["replace"])
         %w[keywords types subtypes supertypes].each do |key|
-          list = Array(old[key]) | Array(new[key])
+          list = setting.include?(key) ? Array(new[key]) : Array(old[key]) | Array(new[key])
           merged[key] = list unless list.empty?
         end
+        replace = Array(old["replace"]) | setting
+        merged["replace"] = replace unless replace.empty?
         merged
       end
 
@@ -56,10 +60,13 @@ module Enjine
       def self.apply_exceptions(chars, except)
         attrs = {}
         attrs[:name] = except["name"] if except["name"]
-        attrs[:supertypes] = chars.supertypes | sym(except["supertypes"])
+        setting = Array(except["replace"]) # CR 205.1a: set, not added (CR 205.1b)
+        attrs[:supertypes] = setting.include?("supertypes") ? sym(except["supertypes"]) : chars.supertypes | sym(except["supertypes"])
         attrs[:supertypes] -= [:legendary] if except["legendary"] == false
-        attrs[:types] = chars.types | sym(except["types"])
-        attrs[:subtypes] = chars.subtypes | sym(except["subtypes"])
+        attrs[:types] = setting.include?("types") ? sym(except["types"]) : chars.types | sym(except["types"])
+        attrs[:subtypes] = if setting.include?("subtypes") then set_subtypes(chars, except, setting)
+                           else chars.subtypes | sym(except["subtypes"])
+                           end
         attrs[:keywords] = chars.keywords | sym(except["keywords"])
         attrs[:colors] = sym(except["colors"]) if except["colors"]
         attrs[:power] = except["power"] if except.key?("power")
@@ -68,6 +75,13 @@ module Enjine
       end
 
       def self.sym(list) = Array(list).map(&:to_sym)
+
+      # CR 205.1a: setting creature types replaces only the creature types; the other subtypes stay unless the card
+      # types are set too (a subtype goes with its card type: "a 6/6 Dinosaur creature" is no Equipment any more).
+      def self.set_subtypes(chars, except, setting)
+        kept = setting.include?("types") ? [] : chars.subtypes - Mechanics::Keywords::Changeling::CREATURE_TYPES
+        kept | sym(except["subtypes"])
+      end
 
       # ---- making copies ---------------------------------------------------------------------------
 

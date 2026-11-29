@@ -50,7 +50,7 @@ Tips:
 | --- | --- | --- | --- |
 | `name` | yes | string | Unique (a card with faces: see 4.17). Its slug becomes the card id: `"Jace, the Mind Sculptor"` → `jace_the_mind_sculptor`. Two different definitions with the same name in one game raise `CatalogConflict`. |
 | `types` | yes | list | Card types, lowercase: `land`, `creature`, `artifact`, `enchantment`, `planeswalker`, `instant`, `sorcery`. A card can have several (`["artifact", "creature"]`). |
-| `mana_cost` | castable cards | string | `"{2}{W}{W}"`. Symbols: `{N}` generic, `{W}{U}{B}{R}{G}`, `{C}`, `{X}` (announced while casting; use the amount `"x"` in effects, see 4.7). Lands must **not** have one. A card without one can't be cast. Two-color hybrid `{R/G}` is supported (paid with either color, CR 107.4e), and so is monocolored hybrid `{2/B}` (one black mana or two mana of any type; mana value 2, CR 202.3f); Phyrexian and `{S}` are not yet. |
+| `mana_cost` | castable cards | string | `"{2}{W}{W}"`. Symbols: `{N}` generic, `{W}{U}{B}{R}{G}`, `{C}`, `{X}` (announced while casting; use the amount `"x"` in effects, see 4.7). Lands must **not** have one. A card without one can't be cast. Two-color hybrid `{R/G}` is supported (paid with either color, CR 107.4e), and so are monocolored hybrid `{2/B}` (one black mana or two mana of any type; mana value 2, CR 202.3f) and colorless hybrid `{C/W}` (one colorless or one white mana; the card is white, mana value 1 for the symbol, CR 107.4, 202.2d); Phyrexian and `{S}` are not yet. |
 | `supertypes` | no | list | `basic` (exempt from the 4-copy rule). `legendary` and `snow`: not yet. |
 | `subtypes` | no | list | Lowercase, spaces become `_`: `["human", "wizard"]`. Free-form labels, except the basic land types `plains island swamp mountain forest`, which grant their mana ability automatically (CR 305.6) and are valid only on lands. |
 | `keywords` | no | list | Keyword abilities, lowercase: see `SUPPORTED.md` → *Keyword abilities*. A keyword listed twice is one instance (redundant, CR 702.2f), except where each instance triggers separately: `cascade`, `storm`, `extort` and `increment` get one ability per listing ("cascade, cascade" is `["cascade", "cascade"]`, CR 702.85c). |
@@ -103,6 +103,8 @@ pool, so tap other sources first:
 | "{T}: Add X mana of any one color, where X is …" | `"color": "any_one", "amount": <amount>` |
 | "As this land enters, choose a color. {T}: Add one mana of the chosen color." | `{ "choose_color": {} }`, `{ "mana": { "cost": ["tap"], "color": "chosen" } }` (also on `add_mana`, CR 607.2d) |
 | "{T}, Pay 1 life: Add one mana of any color." | `{ "mana": { "cost": ["tap", { "pay_life": 1 }], "color": "any_one" } }` |
+| "{T}, Remove a charge counter from this: Add one mana of any color." | `{ "mana": { "cost": ["tap", { "remove_counters": { "count": 1, "counter": "charge", "self": true } }], "color": "any_one" } }` (only `self: true` with a named `counter`: no choice; without {T} it may be activated once per counter) |
+| "{T}: Add {C}. Put a point counter on this." | `{ "mana": { "cost": ["tap"], "produce": "{C}", "add_counters": { "counter": "point", "amount": 1 } } }` (`amount` defaults to 1; using it during a payment makes the payment irreversible) |
 | "{T}: Add {C}. Spend this mana only to cast artifact spells or activate abilities of artifacts." | `{ "mana": { "cost": ["tap"], "produce": "{C}", "spend_only": { "spells": { "types": ["artifact"] }, "abilities": { "types": ["artifact"] } } } }` |
 
 ```json
@@ -159,7 +161,9 @@ takes `spend_only` too ("Add {C}{C}. Spend this mana only to cast spells.").
 - `cost`: costs before the colon. `"tap"` is `{T}`; `{ "mana": "{1}{R}" }` is a mana
   cost; `"sacrifice"` sacrifices this permanent and `"exile_self"` exiles it; `{ "sacrifice_permanent": { "filter": "creature", "other": true } }`,
   `{ "tap_permanents": { "count": 3, "filter": ... } }` and `{ "remove_counters": { "count": 3 } }` are chosen while
-  activating; `"exile_self_from_graveyard"` / `"bottom_self_from_graveyard"` make it a graveyard ability. `{Q}` is
+  activating (from this permanent only: `"self": true`; "Remove three quest counters from this and sacrifice it" is
+  `[{ "remove_counters": { "count": 3, "counter": "quest", "self": true } }, "sacrifice"]` in either order: costs that
+  take the permanent away are paid last, CR 601.2h); `"exile_self_from_graveyard"` / `"bottom_self_from_graveyard"` make it a graveyard ability. `{Q}` is
   not supported yet. More costs (each also usable in a spell's `additional_cost`):
 
   | Oracle words | Cost |
@@ -253,6 +257,7 @@ have '[−2]: …'" is `{ "static": { "affects": { "each": "planeswalker", "cont
 | "noncreature spell" | `{ "spell": { "not": ["creature"] } }` |
 
 | "with flying", "with flying or reach", "without flying" | `{ "creature": { "keywords": ["flying"] } }`, `{ "creature": { "keywords": ["flying", "reach"] } }`, `{ "creature": { "not_keywords": ["flying"] } }` (current keywords: granted ones count, CR 702.1) |
+| "monocolored", "multicolored", "colorless" (CR 105.2a-c) | `{ "permanent": { "color_count": { "equal": 1 } } }`, `{ "color_count": { "at_least": 2 } }`, `{ "color_count": { "equal": 0 } }` (integer bounds 0-5; any filter: `creature`, `spell`, a static's `affects.each`) |
 | "of the chosen color / creature type / card type", "not of the chosen type" | `{ "creature": { "subtypes": "chosen" } }`, `{ "spell": { "colors": "chosen" } }`, `{ "permanent": { "types": "chosen" } }`, `{ "creature": { "not_subtypes": "chosen" } }` (see 4.15) |
 
 **Card specs.** Effects that look at cards in any zone (graveyard, hand, library, exile; `for`,
@@ -266,7 +271,7 @@ whose qualities must all match:
 | "a non-Avatar creature card" | `{ "types": ["creature"], "not_subtypes": ["avatar"] }` |
 | "a creature card with flying" | `{ "types": ["creature"], "keywords": ["flying"] }` (any listed keyword) |
 | "with mana value 3 or less", "with power or toughness 1 or less" | `{ "mana_value": { "at_most": 3 } }`, `{ "any_of": [{ "power": { "at_most": 1 } }, { "toughness": { "at_most": 1 } }] }` |
-| "a black card", "a monocolored card" | `{ "colors": ["B"] }`, `{ "color_count": { "equal": 1 } }` |
+| "a black card", "a monocolored card" | `{ "colors": ["B"] }`, `{ "color_count": { "equal": 1 } }` (also in target and `each` filters, below) |
 | "a card that has an Adventure" | `{ "layout": "adventure" }` (any card layout: adventure, omen, prepare, transform, modal, meld) |
 | "an instant or sorcery card" | `{ "any_of": [{ "types": ["instant"] }, { "types": ["sorcery"] }] }` |
 
@@ -314,6 +319,8 @@ is a flicker ("exile …, then return it to the battlefield under its owner's co
   is "… at the beginning of the next end step". It triggers once, with the controller
   and source of what created it; a remembered object that has changed zones is not
   affected (CR 603.7c).
+- A delayed or reflexive trigger reads the X of the spell or ability that created it: `"x"` in its effects is that
+  X (CR 107.3n, 603.12), e.g. "when you cast your next instant or sorcery spell this turn, copy that spell X times".
 - `{ "was_cast": true }` as a triggered ability's `if` is "if you cast it" (CR 603.4).
 
 ### 4.5b More trigger shapes
@@ -652,6 +659,7 @@ Generic shapes (N, [quality] and [zone] stand for whatever the card says):
 
 | Shape | Data |
 | --- | --- |
+| "target player scries N", "each player surveils N" | `{ "scry": { "amount": N, "to": { "target": 0 } } }`, `{ "surveil": { "amount": N, "to": { "each": "player" } } }` (each named player in turn, APNAP order; default `"you"`) |
 | look at the top N; you may reveal a [quality] card among them and put it into your hand; the rest go to the bottom in a random order | `{ "dig": { "amount": N, "for": spec, "optional": true, "reveal": "chosen", "put": "hand" } }` |
 | look at the top N; one goes to your hand, the rest to your graveyard | `{ "dig": { "amount": N, "rest": "graveyard" } }` |
 | reveal the top N; every [quality] card goes onto the battlefield tapped | `{ "dig": { "amount": N, "reveal": "all", "for": spec, "count": "all", "put": "battlefield", "tapped": true } }` |
@@ -712,7 +720,12 @@ copies with `of` (a selector; `"self"` is the source in any zone, even a card th
 exiled itself from a graveyard to pay the cost) and takes the same `except` object for
 "except …" (CR 707.9a-b), which a copy of the copy keeps:
 `{ "legendary": false, "keywords": ["menace"], "types": [...], "subtypes": [...],
-"supertypes": [...], "name": "…", "power": 1, "toughness": 1, "colors": [] }`.
+"supertypes": [...], "name": "…", "power": 1, "toughness": 1, "colors": [], "replace": [...] }`.
+`types`, `subtypes` and `supertypes` are **added** to the copied ones ("except it's an artifact in addition
+to its other types", CR 205.1b). List them in `replace` when the text **sets** them instead ("except it's a
+6/6 green Dinosaur creature": `{ "types": ["creature"], "subtypes": ["dinosaur"], "colors": ["G"], "power": 6,
+"toughness": 6, "replace": ["types", "subtypes"] }`, CR 707.9b, 205.1a). Set subtypes replace the creature
+types; other subtypes (Equipment, Vehicle) stay unless `types` is set too.
 
 | Oracle words | Data |
 | --- | --- |

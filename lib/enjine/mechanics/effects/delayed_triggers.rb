@@ -13,7 +13,7 @@ module Enjine
                                "`effects` may use {\"result\": n} for what earlier effects of the creating list moved or " \
                                "created (n below its position); those objects are affected only if they are still " \
                                "where they were put. Its own effects are numbered on from there.",
-                  rules: %w[603.7a 603.7b 603.7c 603.7d 603.7e],
+                  rules: %w[603.7a 603.7b 603.7c 603.7d 603.7e 107.3n],
                   params: { "when" => "a trigger condition", "effects" => "list of effects",
                             "watch" => "selector resolved now (e.g. {\"target\": 0}): the objects its trigger subject " \
                                        "\"watched\" and its effects' selector \"watched\" mean (\"when that creature dies\")",
@@ -31,6 +31,10 @@ module Enjine
         # What the earlier effects of the creating list did (results or amounts), exactly `count` of them, so the
         # created ability's own effects are numbered right after them (StackAbility.parse_effects).
         def self.linked(values, count, blank) = Array.new(count) { values&.[](it) || blank }
+
+        # The X announced for the resolving spell or ability that creates a delayed or reflexive trigger (CR 107.3n,
+        # 603.12: reflexive triggers follow the delayed-trigger rules), or nil when it had none.
+        def self.creating_x(engine, ctx) = engine.find_object(ctx.object)&.x
 
         def setup(params, errors, path)
           @ref = "delayed:#{path}"
@@ -57,6 +61,8 @@ module Enjine
           entry["watched"] = @watch.resolve(engine, ctx) if @watch
           entry["turn"] = engine.state.turn if @this_turn
           entry["once"] = true if @this_turn == "once" # CR 603.7b: the next time only, and only this turn
+          x = DelayedTrigger.creating_x(engine, ctx)
+          entry["x"] = x if x # CR 107.3n: its X is the X of the spell or ability that created it
           engine.create_delayed_trigger!(entry)
         end
       end
@@ -72,7 +78,7 @@ module Enjine
                                "of the creating list ({\"result\": n} / {\"this_way\": n} with n below its position) and " \
                                "their own, numbered on from there. With `if`, it triggers only when the condition holds " \
                                "(\"when excess damage is dealt this way\").",
-                  rules: %w[603.12 603.12a 603.7d 603.7e 603.3d],
+                  rules: %w[603.12 603.12a 603.7d 603.7e 603.3d 107.3n],
                   params: { "targets" => "list of target filters", "effects" => "list of effects", "if" => "condition",
                             "divide" => "amount divided among the targets as it's put on the stack (CR 601.2d)" },
                   example: { "reflexive_trigger" => { "targets" => ["any_target"],
@@ -112,6 +118,7 @@ module Enjine
           engine.queue_pending_trigger!(source, nil, { "results" => results,
                                                        "amounts" => DelayedTrigger.linked(ctx.amounts, @results_count, 0),
                                                        "triggering" => memory["triggering"]&.dup,
+                                                       "x" => DelayedTrigger.creating_x(engine, ctx),
                                                        "departed" => engine.departed_snapshot }.compact)
         end
       end
