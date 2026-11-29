@@ -240,6 +240,18 @@ or draw (CR 103.1), then each player decides on a mulligan.
 players lose at once the game is a draw: `"winner" => nil` and the reasons are
 joined, e.g. `"life,life"` (CR 104.4a).
 
+### Limiting the board (simulations)
+
+Some boards double every turn, and each decision then takes longer than the
+last. `Enjine::Setup.new(alice, bob, permanent_limit: 150)` ends such a game as
+a draw, `{"winner" => nil, "reason" => "permanent_limit"}`, once more than 150
+permanents (both players' together; phased-out ones aren't counted) are on the
+battlefield. This is not a rule of the game and is off unless you set it. It is
+checked with state-based actions (CR 704.3), after players have lost, so one
+effect can overshoot the limit before the game ends. The limit is part of the
+snapshot, survives `fork` and `restart`, and replays are unaffected: the same
+setup, seed and decisions end the same way.
+
 ## 5. The decision loop
 
 ```ruby

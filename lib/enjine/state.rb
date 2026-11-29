@@ -88,15 +88,15 @@ module Enjine
     # The rules the game was set up with (Enjine::Format), and each player's commander card id or nil (CR 903.3).
     # Like `decklists`, a restart begins from these again.
     attr_accessor :format, :commanders
+    # The most permanents the battlefield may hold before the game is drawn, or nil (Setup's `permanent_limit:`).
+    attr_accessor :permanent_limit
     # Object ids of commanders put into a graveyard, exile, hand or library since state-based actions were last
     # checked, whose owner may still send them to the command zone (CR 903.9, Engine::Commander).
     attr_accessor :commander_returns
 
-    def self.initial(names:, decklists:, seed:, outside: nil, format: Format::CONSTRUCTED, commanders: nil)
+    def self.initial(names:, decklists:, seed:, outside: nil, format: Format::CONSTRUCTED, commanders: nil, permanent_limit: nil)
       state = new
-      state.format = format
-      state.commanders = (commanders || names.map { nil }).freeze
-      state.commander_returns = []
+      assign_rules(state, format, commanders || names.map { nil }, permanent_limit)
       state.seed = seed
       state.rng = Rng.from_seed(seed)
       state.decklists = decklists.map { |l| l.dup.freeze }.freeze
@@ -121,6 +121,14 @@ module Enjine
       state.step_state = "begin"
       state
     end
+
+    def self.assign_rules(state, format, commanders, permanent_limit)
+      state.format = format
+      state.commanders = commanders.freeze
+      state.commander_returns = []
+      state.permanent_limit = permanent_limit
+    end
+    private_class_method :assign_rules
 
     # Phases added this turn (CR 500.8): "pending" [{"after": phase, "phases": ["combat", "main"]}] wait for
     # their phase to end, "queue" lists added phases still to come and "resume" the step the turn goes on
@@ -158,6 +166,7 @@ module Enjine
         **DEEP_FIELDS.to_h { [it, deep_dup(public_send(it))] },
         "repeat_cleanup" => repeat_cleanup, "combat_damage_pass" => combat_damage_pass,
         "attacks_declared" => attacks_declared }.merge("outside_lists" => (outside_lists || []).map(&:dup)).merge(format_h)
+        .merge({ "permanent_limit" => permanent_limit }.compact)
     end
 
     # What a Commander game adds to a snapshot; a constructed game's is unchanged.

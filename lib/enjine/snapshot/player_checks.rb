@@ -49,6 +49,12 @@ module Enjine
     # The format and the commanders (CR 903.3): constructed has none; a Commander game has one per player, and
     # only a player's own commander card (besides emblems, CR 114.1) is ever in the command zone. Absent in
     # snapshots of constructed games.
+    def validate_permanent_limit(limit, errors)
+      return if limit.nil? || (limit.is_a?(Integer) && limit.positive?)
+
+      errors << "permanent_limit: must be a positive integer (or absent)"
+    end
+
     def build_commanders(state, data)
       state.format = Format.fetch(data.fetch("format", Format::CONSTRUCTED.name))
       state.commanders = data.fetch("commanders", [nil, nil]).dup.freeze

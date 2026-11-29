@@ -31,6 +31,7 @@ module Enjine
       validate_extra_phases(data, errors)
       validate_outside(data, catalog, errors)
       validate_commanders(data, catalog, errors)
+      validate_permanent_limit(data["permanent_limit"], errors)
       errors
     end
 
@@ -62,6 +63,7 @@ module Enjine
       state.extra_phases = deep_copy(data.fetch("extra_phases", State.no_extra_phases))
       state.outside_lists = data.fetch("outside_lists", [[], []]).map { |l| l.dup.freeze }.freeze
       build_commanders(state, data)
+      state.permanent_limit = data["permanent_limit"] # absent: no limit
       state.repeat_cleanup = data.fetch("repeat_cleanup", false)
       state.combat_damage_pass = data["combat_damage_pass"]
       state.attacks_declared = data.fetch("attacks_declared", 0)

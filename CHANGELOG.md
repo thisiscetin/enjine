@@ -8,6 +8,13 @@ change the public API; the stable surface is described in
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-11-29
+
+### Added
+- `Setup.new(..., permanent_limit: n)`: an opt-in guard for simulations, not a rule of the game. Once more than `n`
+  permanents are on the battlefield the game is a draw with the reason `permanent_limit`, checked with state-based
+  actions. Off by default; kept in snapshots.
+
 ## [0.6.2] - 2026-11-29
 
 ### Added
@@ -342,7 +349,8 @@ Includes 0.4.0, which was tagged but never published to RubyGems.
 - `enjine` CLI: hot-seat and random play, `--validate`, `--verify`,
   `--random-deck`, save and load.
 
-[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/thisiscetin/enjine/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/thisiscetin/enjine/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/thisiscetin/enjine/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/thisiscetin/enjine/compare/v0.5.0...v0.6.0

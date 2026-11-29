@@ -20,8 +20,10 @@ module Enjine
 
     attr_reader :catalog, :history
 
-    def self.start(catalog:, names:, decklists:, seed:, outside: nil, format: Format::CONSTRUCTED, commanders: nil)
-      state = State.initial(names: names, decklists: decklists, seed: seed, outside: outside, format: format, commanders: commanders)
+    def self.start(catalog:, names:, decklists:, seed:, outside: nil, format: Format::CONSTRUCTED, commanders: nil,
+                   permanent_limit: nil)
+      state = State.initial(names: names, decklists: decklists, seed: seed, outside: outside, format: format,
+                            commanders: commanders, permanent_limit: permanent_limit)
       new(catalog, state).tap(&:start!)
     end
 
@@ -126,7 +128,8 @@ module Enjine
     # Starts this game over from its opening, with the same or a new seed.
     def restart(seed: nil)
       fresh = State.initial(names: names, decklists: state.decklists, seed: seed.nil? ? state.seed : seed,
-                            outside: state.outside_lists, format: state.format, commanders: state.commanders)
+                            outside: state.outside_lists, format: state.format, commanders: state.commanders,
+                            permanent_limit: state.permanent_limit)
       @engine.state = fresh
       @history = []
       @buffer.clear

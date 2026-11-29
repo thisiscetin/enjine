@@ -7,6 +7,7 @@ module Enjine
       def check_state_based_actions!
         loop do
           check_player_state_based_actions!
+          check_permanent_limit!
           break if state.over? || !check_permanent_state_based_actions!
         end
       end
@@ -45,7 +46,17 @@ module Enjine
 
         survivors = state.players.reject(&:lost)
         winner = survivors.size == 1 ? survivors.first.name : nil
-        reason = losers.map(&:lost).uniq.join(",")
+        end_game!(winner, losers.map(&:lost).uniq.join(","))
+      end
+
+      # The setup's permanent limit (not a rule of the game; off unless set): too large a board is a draw.
+      # Checked after players have lost, so a game decided at the same time keeps its winner.
+      def check_permanent_limit!
+        limit = state.permanent_limit
+        end_game!(nil, "permanent_limit") if limit && !state.over? && state.battlefield.size > limit
+      end
+
+      def end_game!(winner, reason)
         state.result = { "winner" => winner, "reason" => reason }
         ask!(nil)
         state.frames.clear
