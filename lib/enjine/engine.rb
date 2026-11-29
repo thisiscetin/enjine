@@ -22,6 +22,10 @@ module Enjine
     def emit(event)
       touch! if volatile_layers? || Characteristics::LAYER_EVENTS.include?(event.class)
       record_history!(event) # before triggers look at it (see Engine::TurnHistory)
+      # Recording reads characteristics (the types a permanent entered or attacked with), so a layer pass may have
+      # run on the history as it was before this event. A static whose condition or bonus reads this turn's history
+      # ("as long as a land entered under your control this turn") must see the new entry (CR 604.2, 611.3a, 613.4c).
+      touch! if volatile_layers?
       @emit.call(event)
       watch_triggers!(event)
       check_crime!(event) # CR 700.13 (Engine::Crimes)
