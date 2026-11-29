@@ -8,6 +8,15 @@ change the public API; the stable surface is described in
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-11-29
+
+### Fixed
+- A static ability whose condition or bonus reads this turn's history applied one event late (CR 604.2, 611.3a,
+  613.4c): recording a permanent entering or a creature attacking reads characteristics, so the layer pass ran on the
+  history from before the entry and stayed cached. "As long as a land entered the battlefield under your control this
+  turn", "as long as a creature entered ...", celebration (two or more nonland permanents entered) and "as long as you
+  attacked with a creature this turn" (mid-declaration) now apply as the permanent enters or the attacker is declared.
+
 ## [0.6.0] - 2026-11-28
 
 ### Added
@@ -307,7 +316,8 @@ Includes 0.4.0, which was tagged but never published to RubyGems.
 - `enjine` CLI: hot-seat and random play, `--validate`, `--verify`,
   `--random-deck`, save and load.
 
-[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/thisiscetin/enjine/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/thisiscetin/enjine/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/thisiscetin/enjine/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/thisiscetin/enjine/compare/v0.4.0...v0.4.1
