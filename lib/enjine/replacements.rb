@@ -5,7 +5,7 @@ module Enjine
   # through replacement effects, then executed, so "enters tapped", "if it would die,
   # exile it instead" and damage prevention can modify them before they occur.
   #
-  # kind: "zone_change" | "damage" | "life" | "draw" | "counters" | "untap" | "create_token"
+  # kind: "zone_change" | "damage" | "life" | "draw" | "draw_cards" | "counters" | "untap" | "create_token"
   # data: plain Hash describing the change; a replacement that stops the change entirely
   #       ("instead remove a stun counter") sets data["cancelled"] = true
   # applied: ids of replacement effects already applied (each applies once, CR 614.5)
@@ -35,6 +35,7 @@ module Enjine
       when "zone_change" then zone_change!(engine, proposal)
       when "counters" then putting_counters!(engine, proposal)
       when "draw" then drawing!(engine, proposal)
+      when "draw_cards" then drawing_cards!(engine, proposal)
       when "damage" then Mechanics::DamageEvents.replace!(engine, proposal) # abilities/damage_replacements.rb
       when "create_token" then creating_token!(engine, proposal)
       when "life" then gaining_life!(engine, proposal)
@@ -51,10 +52,11 @@ module Enjine
     end
 
     # The first applicable ability of a battlefield permanent controlled by `player` that responds to
-    # `hook` and hasn't modified this event yet (CR 614.5). It is marked as applied.
+    # `hook` (and passes the block, if given) and hasn't modified this event yet (CR 614.5). It is marked as applied.
     def next_controlled(engine, proposal, hook, player)
-      found = battlefield_abilities(engine, hook).find do |source, _|
-        source.controller == player && !proposal.applied.include?("#{source.id}:#{hook}")
+      found = battlefield_abilities(engine, hook).find do |source, ability|
+        source.controller == player && !proposal.applied.include?("#{source.id}:#{hook}") &&
+          (!block_given? || yield(source, ability))
       end
       proposal.applied << "#{found[0].id}:#{hook}" if found
       found
@@ -63,8 +65,24 @@ module Enjine
     # "If you would draw a card, draw two cards instead" (CR 614.11). Only one applies to this event;
     # the others apply to each of the draws it becomes (Engine#draw!).
     def drawing!(engine, proposal)
-      _, ability = next_controlled(engine, proposal, :replace_draw, proposal.data["player"])
+      player = proposal.data["player"]
+      _, ability = next_controlled(engine, proposal, :replace_draw, player) do |source, found|
+        found.amount && found.applies?(engine, player, source)
+      end
       proposal.data["count"] = ability.amount if ability
+    end
+
+    # "If you would draw one or more cards, you draw that many cards plus one instead" (CR 614.11, 121.2): an
+    # instruction to draw several cards is one event for it, so each such effect applies once (CR 614.5), its
+    # condition checked before any card is drawn. Applied before the per-card "draw two instead" effects
+    # (Engine#draw_cards!), the order the drawing player would choose (CR 616.1), as with life and counters.
+    def drawing_cards!(engine, proposal)
+      data = proposal.data
+      battlefield_abilities(engine, :replace_draw).each do |source, ability|
+        next unless ability.plus && ability.applies?(engine, data["player"], source)
+
+        data["count"] += ability.extra(engine, source)
+      end
     end
 
     # "If you would gain life, you gain twice that much / that much plus 1 instead" and "if an opponent would gain

@@ -318,6 +318,79 @@ RSpec.describe "Real cards: Universes Beyond" do
       expect(perm(game, "Scarlet Spider, Kaine")["counters"]).to eq("+1/+1" => 1)
     end
 
+    describe "Superior Spider-Man (enter_as_copy of a graveyard card)" do
+      let(:copy) { { type: "copy" } }
+
+      # Casts Superior Spider-Man and passes until its "as this enters" choice is asked.
+      def mind_swap(game)
+        cast_only(game, "Superior Spider-Man")
+        game.submit(type: "pass") until game.pending_decision.kind == "enter_choice"
+        game
+      end
+
+      it "may decline: it enters as itself, a legendary 4/4, and the graveyard is untouched (CR 614.1c)" do
+        game = cast(board(hand: ["Superior Spider-Man"], graveyard: ["City Pigeon"]), "Superior Spider-Man", { type: "dont_copy" })
+        expect([pt(game, "Superior Spider-Man"), chars(game, "Superior Spider-Man").supertypes]).to eq([[4, 4], [:legendary]])
+        expect([zone(game, "alice", :graveyard), game.state.stack]).to eq([["City Pigeon"], []])
+      end
+
+      it "with no creature card in a graveyard, it can only enter as itself" do
+        game = mind_swap(board(hand: ["Superior Spider-Man"], graveyard: ["Island"]))
+        expect(game.legal_options).to eq([{ type: "dont_copy" }])
+      end
+
+      it "enters as a copy of a creature card in an opponent's graveyard, except a 4/4 Superior Spider-Man Spider Human " \
+         "Hero; when you do, that card is exiled (CR 707.9, 707.2, 603.12)" do
+        game = build_game(catalog) do
+          turn 3, active: "alice", step: :precombat_main
+          player("alice", mana_pool: { U: 2, B: 2, R: 3 }) do
+            hand "Superior Spider-Man", "Electro's Bolt"
+            library "Island", count: 4
+          end
+          player("bob") do
+            graveyard "City Pigeon"
+            library "Island", count: 4
+          end
+        end
+        pigeon = id(game, "City Pigeon", :graveyard, player: "bob")
+        mind_swap(game)
+        expect(game.legal_options).to eq([{ type: "copy", object: pigeon }, { type: "dont_copy" }])
+        game.submit(type: "copy", object: pigeon)
+        game.submit(type: "pass") until game.pending_decision.kind == "priority" && game.pending_decision.player == "alice"
+        # the reflexive trigger waits on the stack; the card is still in the graveyard (CR 603.12, 603.3)
+        expect([game.state.stack.size, zone(game, "bob", :graveyard)]).to eq([1, ["City Pigeon"]])
+        spidey = chars(game, "Superior Spider-Man")
+        expect([pt(game, "Superior Spider-Man"), spidey.supertypes, spidey.colors, keywords(game, "Superior Spider-Man")])
+          .to eq([[4, 4], [], [:W], ["flying"]])
+        expect(spidey.subtypes).to contain_exactly(:bird, :spider, :human, :hero)
+        settle(game)
+        expect([zone(game, "bob", :graveyard), game.state.exile.map { game.state.object(it).card }]).to eq([[], ["city_pigeon"]])
+        # the copied leaves-the-battlefield ability works; the card in the graveyard is Superior Spider-Man again
+        cast(game, "Electro's Bolt", { type: "target", target: perm(game, "Superior Spider-Man")["id"] })
+        expect([perms(game, "Food").size, zone(game, "alice", :graveyard)]).to eq([1, ["Superior Spider-Man", "Electro's Bolt"]])
+      end
+
+      it "the trigger exiles nothing if the card left the graveyard first (CR 400.7)" do
+        game = mind_swap(board(hand: ["Superior Spider-Man"], graveyard: ["City Pigeon"]))
+        game.submit(type: "copy", object: id(game, "City Pigeon", :graveyard))
+        engine(game).move!(id(game, "City Pigeon", :graveyard), :hand, reason: "test")
+        settle(game)
+        expect([zone(game, "alice", :hand), game.state.exile]).to eq([["City Pigeon"], []])
+        expect(pt(game, "Superior Spider-Man")).to eq([4, 4])
+      end
+
+      it "a copy of a legendary creature card is legendary, and its own enter ability triggers" do
+        game = board(hand: ["Superior Spider-Man", "Island"], graveyard: ["Scarlet Spider, Kaine"])
+        cast(game, "Superior Spider-Man", copy, yes)
+        spidey = perm(game, "Superior Spider-Man")
+        expect([pt(game, "Superior Spider-Man"), spidey["counters"], chars(game, "Superior Spider-Man").supertypes])
+          .to eq([[5, 5], { "+1/+1" => 1 }, [:legendary]])
+        expect(keywords(game, "Superior Spider-Man")).to include("menace")
+        expect(zone(game, "alice", :graveyard)).to eq(["Island"])
+        expect(game.state.exile.map { game.state.object(it).card }).to eq(["scarlet_spider_kaine"])
+      end
+    end
+
     it "Merciless Enforcers pings each opponent" do
       game = board(hand: ["Merciless Enforcers"])
       cast(game, "Merciless Enforcers")

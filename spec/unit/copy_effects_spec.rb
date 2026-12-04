@@ -113,6 +113,23 @@ RSpec.describe "Copy primitives (validation)" do
       expect(errors).to include("abilities[0].enter_as_copy.of: required",
                                 "abilities[0].enter_as_copy.with_counters: must be true or false")
     end
+
+    it "may copy a card in a graveyard, with a `then` list, but not its counters (CR 707.2, 603.12)" do
+      mind_swap = { "of" => { "graveyard_card" => { "any_of" => ["creature"] } }, "except" => { "power" => 4, "toughness" => 4 },
+                    "then" => [{ "reflexive_trigger" => { "effects" => [{ "exile" => { "to" => { "triggering" => "object" } } }] } }] }
+      defn = Enjine::CardDefinition.from_h(creature({ "enter_as_copy" => mind_swap }))
+      ability = defn.abilities.first
+      expect(ability.to_s).to eq("you may have it enter as a copy of a creature card in a graveyard (except power 4, toughness 4); " \
+                                 "then reflexive: When you do, exile → the triggering object")
+      expect(defn.ability(ability.follow_up.effects.first.ref)).to be_a(Enjine::Mechanics::Abilities::TriggeredAbility)
+      errors = errors_for(creature({ "enter_as_copy" => { "of" => { "exiled_with" => {} }, "then" => [] } },
+                                   { "enter_as_copy" => mind_swap.merge("with_counters" => true) }))
+      expect(errors).to eq(["abilities[0].enter_as_copy.of: must name permanents or graveyard cards",
+                            "abilities[0].enter_as_copy.then: needs at least one effect",
+                            "abilities[1].enter_as_copy.with_counters: a card in a graveyard has no counters"])
+      expect(errors_for(creature({ "enter_as_copy" => { "of" => { "one_of" => ["creature", { "graveyard_card" => {} }] } } })))
+        .to be_empty
+    end
   end
 
   describe "changeling (CR 702.73a)" do

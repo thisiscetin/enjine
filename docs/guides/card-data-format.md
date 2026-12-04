@@ -397,7 +397,7 @@ See `docs/reference/effects.md` for the generated list. Currently:
 | `lose_life` | "each opponent loses N life" | `{ "lose_life": { "amount": N, "to": "each_opponent" } }` |
 | `draw` | "draw N cards" | `{ "draw": { "amount": N } }` (`to` defaults to `"you"`) |
 | `destroy` | "destroy target …" | `{ "destroy": { "to": … } }` |
-| `counter` | "counter target spell" | `{ "counter": { "to": { "target": 0 } } }` |
+| `counter` | "counter target spell" | `{ "counter": { "to": { "target": 0 } } }` (`"exile_instead": true`: "if that spell is countered this way, exile it instead of putting it into its owner's graveyard") |
 
 ### 4.7 Mana effects, X and cost changes
 
@@ -577,6 +577,17 @@ equips for a non-mana cost, and granted activated abilities ("equipped creature 
   in exile). `not_types: ["land"]` keeps only the nonland card an exile-until found;
   `"choose": "one_per_owner"` with `"for": { "types": ["land"] }` makes the controller
   pick one matching card per owner among the exiled ones.
+- **Playing a milled card** (CR 601.3, 305.2, 400.7): `"zone": "graveyard"` on
+  `play_permission` grants it for the referenced cards in a graveyard instead of exile
+  (any duration but `while_exiled`). A land played this way uses the turn's land play; the
+  permission ends at end of turn (or its `duration`) and as soon as the card leaves the
+  graveyard, a spell cast this way included. "When this artifact enters, mill a card. You
+  may play that card this turn":
+  ```json
+  { "triggered": { "when": { "enters": {} }, "effects": [
+    { "mill": { "amount": 1 } },
+    { "play_permission": { "to": { "result": 0 }, "zone": "graveyard" } } ] } }
+  ```
 - **Exiled face down** (CR 406.3): `"face_down": true` on `exile_top`; `looker` names the
   players who may look at the cards (default: you). A face-down card has no
   characteristics, its id doesn't name it (`face_down#12`), and views and events show
@@ -733,6 +744,7 @@ types; other subtypes (Equipment, Vehicle) stay unless `types` is set too.
 | "That token gains haste. Sacrifice it at the beginning of the next end step." | `grant` and `delayed_trigger` with `{ "result": n }` (the tokens are the effect's result) |
 | "exile target creature card from your graveyard, create a token that's a copy of it" | `exile`, then `{ "create_token_copy": { "of": { "result": 0 } } }` |
 | "you may have this creature enter as a copy of any artifact or creature on the battlefield …, with the same counters" | `{ "enter_as_copy": { "of": { "permanent": { "any_of": ["artifact", "creature"] } }, "except": { "legendary": false }, "with_counters": true } }` |
+| "you may have this creature enter as a copy of any creature card in a graveyard, except … When you do, exile that card" | `{ "enter_as_copy": { "of": { "graveyard_card": { "any_of": ["creature"] } }, "except": { … }, "then": [{ "reflexive_trigger": { "effects": [{ "exile": { "to": { "triggering": "object" } } }] } }] } }` (CR 707.2, 603.12; no `with_counters`) |
 | "… becomes a copy of target Equipment until end of turn" | `{ "become_copy": { "to": …, "of": { "target": 0 } } }` (`"duration": "permanent"` while it stays) |
 | "When you cast this spell, copy it." | a `{ "cast": { "self": true } }` trigger with `{ "copy_spell": { "of": "self" } }` |
 | "copy target instant or sorcery spell; you may choose new targets for the copy" | `{ "copy_spell": { "of": { "target": 0 }, "new_targets": true } }` |
@@ -742,6 +754,20 @@ types; other subtypes (Equipment, Vehicle) stay unless `types` is set too.
 | "Exile a card from your hand: …" (a cost) | `{ "exile_from_hand": {} }` (`count`, `card`: a card spec) |
 | "activate only if this card is exiled" | `"zone": "exile"` on the activated ability |
 | "Changeling (This object is every creature type.)" | `"keywords": ["changeling"]` |
+
+`enter_as_copy` copies a permanent on the battlefield, or with a `graveyard_card` filter in
+`of` a card in a graveyard (its copiable values are the card's, CR 707.2). Its `then` list
+runs once the permanent has entered as a copy, so "When you do, …" is a `reflexive_trigger`
+there (CR 603.12). `{"triggering": "object"}` is what it copied and `"player"` is that object's owner. Declining
+the copy runs nothing. Superior Spider-Man ("… except his name is Superior Spider-Man and he's a
+4/4 Spider Human Hero in addition to his other types. When you do, exile that card"):
+
+```json
+{ "enter_as_copy": { "of": { "graveyard_card": { "any_of": ["creature"] } },
+                     "except": { "name": "Superior Spider-Man", "power": 4, "toughness": 4,
+                                 "subtypes": ["spider", "human", "hero"] },
+                     "then": [{ "reflexive_trigger": { "effects": [{ "exile": { "to": { "triggering": "object" } } }] } }] } }
+```
 
 A token copy is a token (the filter `"token": true` matches it). A copy of a permanent
 spell becomes a token as it resolves (CR 608.3f). A spell copy that leaves the stack, or
@@ -1193,6 +1219,8 @@ opponent or a permanent an opponent controls". `combat` is `"combat"` or `"nonco
 | "After this phase, there is an additional combat phase [followed by an additional main phase]" | `{ "additional_phases": { "phases": ["combat", "main"] } }`; "if it's the first combat phase of the turn" is `{ "first_combat_phase": true }` |
 | "If a creature an opponent controls would die, exile it instead" | `{ "exile_if_dies": { "affects": { "each": "creature", "controller": "opponent" } } }` |
 | "If one or more tokens would be created under your control, twice that many ... instead" | `"double_tokens"` |
+| "If you would draw a card, draw two cards instead" (CR 614.11) | `{ "draw_replacement": { "amount": 2 } }` (each card drawn becomes two) |
+| "As long as you have one or fewer cards in hand, if you would draw one or more cards, you draw that many cards plus one instead" (CR 614.11, 121.2) | `{ "draw_replacement": { "plus": 1, "if": { "hand_size": "you", "at_most": 1 } } }`: applies once to the whole instruction ("draw two" becomes three), the condition checked as the draw would happen; `if` takes any condition (also with `amount`). With a per-card `amount` effect too, the plus applies first, then each card is multiplied |
 
 ```json
 { "name": "Example Pyre Warden", "mana_cost": "{2}{R}{W}", "types": ["creature"], "subtypes": ["human", "wizard"],
@@ -1249,6 +1277,7 @@ its seed and decisions, and an exported game continues with the same results.
 | "You may discard your hand. If you do, draw …" / "… Draw X cards, where X is the number of cards discarded this way" | `{ "may": { "effects": [{ "discard": { "hand": true } }], "then": [ … ] } }`; X is `{ "this_way": n }` of that effect (n: its position in the list) |
 | "Noncreature spells you cast have improvise." (CR 702.126a) | `{ "spells_have": { "spells": { "not_types": ["creature"] }, "keywords": ["improvise"] } }` (convoke too) |
 | "Counter target spell unless its controller pays {2}. If …, {4} instead" | two `counter_unless_pays` with opposite `if` conditions (`cost` takes a list of costs too) |
+| "Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard." (CR 701.6a, 614.1a) | `{ "counter_unless_pays": { "mana": "{3}", "to": { "target": 0 }, "exile_instead": true } }` (if they pay, nothing is exiled) |
 
 Which `one_of` option is paid is announced while casting or activating, after modes and before X
 (the `choose_cost_option` decision, CR 601.2b); only options that could be paid are offered, and a

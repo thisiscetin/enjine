@@ -59,32 +59,61 @@ module Enjine
         def try_effects = []
       end
 
-      # "If you would draw a card, draw two cards instead." (CR 614.11)
+      # "If you would draw a card, draw two cards instead." (CR 614.11) / "As long as you have one or fewer cards in
+      # hand, if you would draw one or more cards, you draw that many cards plus one instead." (CR 614.11, 121.2)
       class DrawReplacement < StaticReplacement
         primitive :ability, :draw_replacement,
-                  description: "While this permanent is on the battlefield, each time its controller would draw a " \
-                               "card, they draw `amount` cards instead (even with an empty library). The draws it " \
-                               "makes aren't replaced by it again, but another such effect applies to each of them.",
-                  rules: %w[614.11 614.11a 614.5 121.2 616.1],
-                  params: { "amount" => "integer >= 2" },
+                  description: "While this permanent is on the battlefield (and its `if` condition holds as the draw " \
+                               "would happen), each time its controller would draw: with `amount`, each card they " \
+                               "would draw becomes `amount` cards (even with an empty library; the draws it makes " \
+                               "aren't replaced by it again, but another such effect applies to each of them); with " \
+                               "`plus`, an instruction to draw one or more cards draws that many plus `plus` " \
+                               "instead, once for the whole instruction (\"draw two\" becomes three, not four). " \
+                               "The affected player's best order is used: adding before multiplying each card.",
+                  rules: %w[614.11 614.11a 614.5 121.2 616.1 604.2],
+                  params: { "amount" => "integer >= 2 (each card drawn: that many instead)",
+                            "plus" => "amount (\"that many cards plus one\"), instead of amount",
+                            "if" => "condition, e.g. {\"hand_size\": \"you\", \"at_most\": 1}" },
                   example: { "draw_replacement" => { "amount" => 2 } }
 
-        attr_reader :amount
+        attr_reader :amount, :plus, :condition
 
         def self.build(params, errors, path, **)
-          Mechanics.check_keys(params, %w[amount], errors, path)
-          new(Mechanics.integer_param(params, :amount, errors, path, min: 2))
+          Mechanics.check_keys(params, %w[amount plus if], errors, path)
+          errors << "#{path}: needs exactly one of amount, plus" unless %w[amount plus].one? { params.key?(it) }
+          amount = params.key?("amount") ? Mechanics.integer_param(params, :amount, errors, path, min: 2) : nil
+          plus = params.key?("plus") ? Amount.build(params["plus"], errors, "#{path}.plus", targets_count: 0) : nil
+          raw_if = Mechanics.fetch_param(params, :if)
+          new(amount, plus, raw_if && Condition.build(raw_if, errors, "#{path}.if"))
         end
 
-        def initialize(amount)
+        def initialize(amount, plus = nil, condition = nil)
           super()
           @amount = amount
+          @plus = plus
+          @condition = condition
           freeze
         end
 
         def kind = :draw_replacement
         def replace_draw = true
-        def to_s = "if you would draw a card, draw #{amount} instead"
+
+        # Whether it applies to a draw of `index` now: its controller's draw while its "as long as" condition
+        # holds (CR 604.2), checked as the draw would happen (CR 614.11).
+        def applies?(engine, index, source)
+          index == source.controller &&
+            (condition.nil? || condition.true?(engine, EffectContext.new(source.controller, source.id, source.id, [], [])))
+        end
+
+        # The extra cards an instruction to draw gets ("that many plus one"), at least 0.
+        def extra(engine, source) = [plus.value(engine, EffectContext.new(source.controller, source.id, source.id, [], [])), 0].max
+
+        def to_s
+          instead = if plus then "if you would draw one or more cards, draw that many plus #{plus} instead"
+                    else "if you would draw a card, draw #{amount} instead"
+                    end
+          condition ? "as long as #{condition}, #{instead}" : instead
+        end
       end
 
       # "If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all

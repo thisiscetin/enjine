@@ -706,13 +706,15 @@ Rules: CR 614.1a, CR 614.5, CR 111.1, CR 616.1
 
 ## draw_replacement
 
-While this permanent is on the battlefield, each time its controller would draw a card, they draw `amount` cards instead (even with an empty library). The draws it makes aren't replaced by it again, but another such effect applies to each of them.
+While this permanent is on the battlefield (and its `if` condition holds as the draw would happen), each time its controller would draw: with `amount`, each card they would draw becomes `amount` cards (even with an empty library; the draws it makes aren't replaced by it again, but another such effect applies to each of them); with `plus`, an instruction to draw one or more cards draws that many plus `plus` instead, once for the whole instruction ("draw two" becomes three, not four). The affected player's best order is used: adding before multiplying each card.
 
-Rules: CR 614.11, CR 614.11a, CR 614.5, CR 121.2, CR 616.1
+Rules: CR 614.11, CR 614.11a, CR 614.5, CR 121.2, CR 616.1, CR 604.2
 
 | Parameter | Description |
 | --- | --- |
-| `amount` | integer >= 2 |
+| `amount` | integer >= 2 (each card drawn: that many instead) |
+| `plus` | amount ("that many cards plus one"), instead of amount |
+| `if` | condition, e.g. {"hand_size": "you", "at_most": 1} |
 
 ```json
 {
@@ -740,15 +742,16 @@ Rules: CR 702.5a, CR 115.1b, CR 303.4a
 
 ## enter_as_copy
 
-As this permanent enters, its controller may choose a permanent on the battlefield matching `of`; it enters as a copy of that permanent (its copiable values, with the `except` modifications) and its enter abilities trigger. `with_counters: true`: it also enters with the counters the copied permanent has. Choosing none: it enters as itself.
+As this permanent enters, its controller may choose a permanent on the battlefield matching `of` (or, with a `graveyard_card` filter, a card in a graveyard); it enters as a copy of it (its copiable values, with the `except` modifications) and its enter abilities trigger. `with_counters: true`: it also enters with the counters the copied permanent has. `then`: effects once it entered as a copy, usually a reflexive_trigger ("When you do, exile that card"), reading {"triggering": "object"} (what it copied) and "player" (its owner). Choosing none: it enters as itself.
 
-Rules: CR 707.5, CR 707.9b, CR 205.1a, CR 614.1c, CR 614.12
+Rules: CR 707.5, CR 707.2, CR 707.9b, CR 205.1a, CR 614.1c, CR 614.12, CR 603.12
 
 | Parameter | Description |
 | --- | --- |
-| `of` | filter (the permanents it may copy) |
+| `of` | filter (the permanents, or graveyard cards, it may copy) |
 | `except` | {"legendary": false, "keywords": [...], "types": [...], "subtypes": [...], "supertypes": [...], "name": ..., "power": n, "toughness": n, "colors": [...], "replace": ["types" | "subtypes" | "supertypes"]} |
 | `with_counters` | boolean |
+| `then` | list of effects (a reflexive_trigger for "When you do, ...") |
 
 ```json
 {

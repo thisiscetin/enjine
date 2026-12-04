@@ -41,7 +41,7 @@ module Enjine
       # distinct card) while something lets them play those.
       def permission_candidates(index, sources = permission_sources(index))
         pl = player(index)
-        ids = alt_cost_hand(index) + pl.graveyard + state.exile + commander_candidates(index)
+        ids = alt_cost_hand(index) + pl.graveyard + others_graveyard_permitted(index) + state.exile + commander_candidates(index)
         ids += [pl.library.first] unless pl.library.empty?
         return ids unless sources.any? { |_, inst| inst.ability.kind == :play_from && inst.ability.outside? }
 
@@ -113,7 +113,7 @@ module Enjine
         record_result!(obj.id)
         emit Events::ZoneChanged.new(card: card, old_id: nil, new_id: obj.id, owner: name(index), from: "outside",
                                      to: to.to_s, reason: reason)
-        obj
+        obj.tap { copy_follow_up!(it, data["enters"]) } # "When you do, ..." of entering as a copy (Engine::Copies)
       end
 
       # CR 601.2a: a spell cast from outside the game is brought into the game onto the stack.
@@ -217,13 +217,14 @@ module Enjine
 
       # ---- where methods come from ------------------------------------------------------------
 
-      # Permissions from resolved effects (impulse draw, CR 611.2): the card is still the exiled object. A
+      # Permissions from resolved effects (impulse draw, CR 611.2): the card is still the exiled object (or, for a
+      # graveyard permission, the object in the graveyard: "mill a card. You may play that card this turn"). A
       # face-down card only for a player who may look at it (CR 406.3b). `any_mana_type`: mana of any type
       # can be spent to cast it (CR 609.4b).
       def granted_methods(index, obj)
         state.effects.filter_map do |e|
           next unless e["kind"] == "permission" && e["controller"] == index && e["affected"].include?(obj.id)
-          next unless obj.zone == :exile && may_look?(obj, index) && (e["during"] != "your_turn" || state.active == index)
+          next unless obj.zone == permission_zone(e) && may_look?(obj, index) && (e["during"] != "your_turn" || state.active == index)
 
           with_waterbend_alt(obj, { "via" => "effect:#{e["timestamp"]}", "play" => e["play"], **e.slice(*RIDERS) })
         end
@@ -293,25 +294,26 @@ module Enjine
 
       # Permission to play exiled cards for a duration (CR 611.2): a continuous effect for the exiled
       # objects (a card that leaves exile is a new object, CR 400.7, so the permission ends with it).
-      # `riders` (RIDERS) change how a card is played with this permission, and only then (`source`: CR 611.2b).
+      # `riders` (RIDERS) change how a card is played with this permission, and only then (`source`: CR 611.2b);
+      # "zone" => "graveyard" is kept on the entry: the permission is for cards in a graveyard instead.
       def grant_play_permission!(index, ids, duration:, play:, source: nil, **riders)
         return if ids.empty?
 
         state.effects << { "kind" => "permission", "timestamp" => next_timestamp!, "controller" => index, "affected" => ids,
                            "duration" => duration, "turn" => state.turn, "play" => play, "source" => source,
-                           **end_step_timing(index, duration), **riders.transform_keys(&:to_s).slice(*RIDERS) }.compact
+                           **end_step_timing(index, duration), **riders.transform_keys(&:to_s).slice(*RIDERS, "zone") }.compact
         emit Events::EffectStarted.new(kind: "permission", affected: ids, details: { "duration" => duration, "play" => play })
       end
 
       # CR 514.2: at cleanup, an end_of_your_next_turn permission ends on its controller's next turn, and a
-      # permission whose cards all left exile is gone. (end_of_turn ones end with the other
-      # until-end-of-turn effects.)
+      # permission whose cards all left their zone (exile, or the graveyard) is gone (CR 400.7). (end_of_turn
+      # ones end with the other until-end-of-turn effects.)
       def expire_permissions!
         state.effects.reject! do |e|
           next false unless e["kind"] == "permission"
 
           (e["duration"] == "end_of_your_next_turn" && state.active == e["controller"] && state.turn > e["turn"]) ||
-            e["affected"].none? { state.exile.include?(it) }
+            e["affected"].none? { state.objects[it]&.zone == permission_zone(e) }
         end
       end
 

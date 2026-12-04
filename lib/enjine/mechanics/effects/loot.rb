@@ -27,7 +27,7 @@ module Enjine
         def loot(engine, locals, entry)
           index = entry["player"]
           unless locals["drawn"]
-            entry["n"].times { engine.draw!(index) }
+            engine.draw_cards!(index, entry["n"])
             locals.merge!("drawn" => true, "nonland" => 0, "applied" => 0)
           end
           chosen = answers(locals)

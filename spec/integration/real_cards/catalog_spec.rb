@@ -4,7 +4,7 @@
 # Standard set with its printing and rarity, and a reprint in another family's file the same card (one catalog
 # holds them all). Random decks of them play to the end with the rules monitor on.
 RSpec.describe "Real card fixtures" do
-  let(:standard) { %w[trk fra hob msh sos tmt ecl tla spm eoe fin tdm dft fdn] }
+  let(:standard) { %w[trk fra hob msh sos tmt ecl tla spm eoe fin tdm dft fdn mkm] }
   let(:files) { Dir[File.join(CardFixtures::ROOT, "spec/fixtures/cards/real/*.json")].map { File.basename(it, ".json") } }
 
   it "are valid card data, one catalog for every family (reprints share their rules data)" do

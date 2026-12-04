@@ -200,7 +200,9 @@ module Enjine
       end
 
       # Permission to play exiled cards for a duration (CR 611.2, 601.3; see Engine::Permissions). With
-      # `choose`, the controller first chooses one matching card per owner among them.
+      # `choose`, the controller first chooses one matching card per owner among them. `zone: "graveyard"`: the
+      # referenced cards in a graveyard instead ("mill a card. You may play that card this turn"); the permission
+      # ends once the card leaves it (a new object, CR 400.7).
       #
       # Who may play them and how (riders):
       #   `to_player`      "controller" (default), "owner" (each card's owner, CR 108.3) or a player selector
@@ -216,10 +218,12 @@ module Enjine
         DURATIONS = %w[end_of_turn end_of_your_next_turn until_your_next_end_step while_exiled
                        while_you_control_source].freeze
         PLAYERS = %w[controller owner].freeze
+        ZONES = %w[exile graveyard].freeze
 
         primitive :effect, :play_permission,
                   description: "A player may play (`play: \"play\"`, default) or cast (`\"cast\"`) each referenced " \
-                               "exiled card matching `for`/`not_types`, paying its costs and following timing rules, " \
+                               "exiled card (`zone: \"graveyard\"`: card in a graveyard) matching `for`/`not_types`, " \
+                               "paying its costs and following timing rules (a land uses a land play), " \
                                "for `duration`: end_of_turn (default), end_of_your_next_turn, until_your_next_end_step, " \
                                "while_exiled or while_you_control_source (\"for as long as you control this creature\"). " \
                                "With " \
@@ -230,19 +234,20 @@ module Enjine
                                "`any_mana_type: true`: mana of any type can be spent to cast those spells. " \
                                "`during: \"your_turn\"`: only during your turn. `waterbend: \"mana_value\"`: cast it by " \
                                "waterbending {X} rather than paying its mana cost, where X is its mana value.",
-                  rules: %w[611.2a 611.2b 601.3 305.1 400.7 514.2 601.2f 108.3 406.3b 609.4b 118.9 701.67a],
+                  rules: %w[611.2a 611.2b 601.3 305.1 305.2 400.7 514.2 601.2f 108.3 406.3b 609.4b 118.9 701.67a],
                   params: { "to" => "selector (usually {\"result\": n})", "duration" => DURATIONS.join(" | "),
                             "play" => "play | cast", "for" => "card spec", "not_types" => "list of card types",
                             "choose" => "one_per_owner", "to_player" => "controller | owner | player selector",
                             "cost_increase" => "integer >= 1", "any_mana_type" => "boolean",
                             "exile_instead" => "true or a card spec: if a spell cast this way (matching it) would be put " \
                                                "into a graveyard, it's exiled instead (CR 614.1a)",
-                            "during" => "your_turn", "waterbend" => "mana_value" },
+                            "during" => "your_turn", "waterbend" => "mana_value",
+                            "zone" => "exile (default) | graveyard: where the referenced cards are" },
                   example: { "play_permission" => { "to" => { "result" => 0 }, "duration" => "end_of_your_next_turn" } }
 
         def self.keys
           %w[to duration play for not_types choose to_player cost_increase any_mana_type exile_instead during
-             waterbend if]
+             waterbend zone if]
         end
 
         def setup(params, errors, path)
@@ -256,6 +261,8 @@ module Enjine
           @filter = CardFilter.build(params, errors, path)
           @to_player = player_param(Mechanics.fetch_param(params, :to_player) || "controller", errors, path)
           @riders = riders(params, errors, path)
+          @zone = zone_param(params, errors, path)
+          @riders["zone"] = @zone if @zone == "graveyard"
         end
 
         def to_s
@@ -265,7 +272,8 @@ module Enjine
           more += ", #{ExileInstead.words(@riders["exile_instead"])}" if @riders["exile_instead"]
           more += ", during your turn" if @riders["during"]
           more += ", by waterbending {X} (X: its mana value)" if @riders["waterbend"]
-          "#{who} may #{@play} #{@filter} (#{@duration.tr("_", " ")}#{more}) → #{to}"
+          where = @zone == "graveyard" ? " in a graveyard" : ""
+          "#{who} may #{@play} #{@filter}#{where} (#{@duration.tr("_", " ")}#{more}) → #{to}"
         end
 
         def run(engine, ctx, locals)
@@ -273,7 +281,7 @@ module Enjine
           # CR 611.2b: "for as long as you control [this]" that has already ended never starts.
           return :done unless engine.source_duration_holds?(@duration, ctx.source, ctx.controller)
 
-          cards = (locals["cards"] ||= refs(engine, ctx).select { exiled_match?(engine, it) })
+          cards = (locals["cards"] ||= refs(engine, ctx).select { card_match?(engine, it) })
           picks = @choose ? choose(engine, ctx, locals, cards) : cards
           return :wait if picks == :wait
 
@@ -285,6 +293,17 @@ module Enjine
         end
 
         private
+
+        # CR 400.7: a card in a graveyard keeps its permission only while it stays there ("while_exiled" is exile's).
+        def zone_param(params, errors, path)
+          zone = Mechanics.fetch_param(params, :zone) || "exile"
+          return zone if ZONES.include?(zone) && !(zone == "graveyard" && @duration == "while_exiled")
+
+          errors << if ZONES.include?(zone) then "#{path}.duration: while_exiled needs zone exile"
+                    else "#{path}.zone: must be one of #{ZONES.join(", ")}"
+                    end
+          "exile"
+        end
 
         def player_param(raw, errors, path)
           return raw if PLAYERS.include?(raw)
@@ -319,9 +338,9 @@ module Enjine
         end
 
         # A face-down card is judged face up (the permission is to play it face up, CR 406.3a).
-        def exiled_match?(engine, id)
+        def card_match?(engine, id)
           obj = engine.state.objects[id]
-          obj && obj.zone == :exile && engine.face_up(id) { @filter.match?(engine, obj) }
+          obj && obj.zone.to_s == @zone && engine.face_up(id) { @filter.match?(engine, obj) }
         end
 
         # One card per owner, in seat order; asked only when there's a choice.

@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Quantum Riddler",
+    "mana_cost": "{3}{U}{U}",
+    "types": ["creature"],
+    "subtypes": ["sphinx"],
+    "power": 4,
+    "toughness": 6,
+    "keywords": ["flying"],
+    "abilities": [
+      { "triggered": { "when": { "enters": {} }, "effects": [{ "draw": { "amount": 1 } }] } },
+      { "draw_replacement": { "plus": 1, "if": { "hand_size": "you", "at_most": 1 } } },
+      { "warp": { "cost": "{1}{U}" } }
+    ],
+    "rarity": "mythic",
+    "printing": { "set": "eoe", "number": "305" }
+  },
+  {
+    "name": "No More Lies",
+    "mana_cost": "{W}{U}",
+    "types": ["instant"],
+    "abilities": [
+      { "spell": { "targets": ["spell"],
+                   "effects": [{ "counter_unless_pays": { "mana": "{3}", "to": { "target": 0 }, "exile_instead": true } }] } }
+    ],
+    "rarity": "uncommon",
+    "printing": { "set": "mkm", "number": "221" }
+  }
+]

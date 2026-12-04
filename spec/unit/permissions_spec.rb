@@ -69,6 +69,20 @@ RSpec.describe "Play permissions, beam me up, free casts: card data validation (
               "target #1 may play card (end of turn) → the object(s) from effect #1"])
   end
 
+  it "checks play_permission zone: exile or graveyard, and no while_exiled for a graveyard (CR 601.3, 400.7)" do
+    path = "abilities[0].spell.effects[1].play_permission"
+    expect(spell_errors([{ "mill" => { "amount" => 1 } },
+                         { "play_permission" => { "to" => { "result" => 0 }, "zone" => "library" } }]))
+      .to eq(["#{path}.zone: must be one of exile, graveyard"])
+    expect(spell_errors([{ "mill" => { "amount" => 1 } },
+                         { "play_permission" => { "to" => { "result" => 0 }, "zone" => "graveyard", "duration" => "while_exiled" } }]))
+      .to eq(["#{path}.duration: while_exiled needs zone exile"])
+    card = { "types" => ["sorcery"], "abilities" => [{ "spell" => { "effects" => [
+      { "mill" => { "amount" => 1 } }, { "play_permission" => { "to" => { "result" => 0 }, "zone" => "graveyard" } }
+    ] } }] }
+    expect(text(card)).to eq(["mill 1 → you; you may play card in a graveyard (end of turn) → the object(s) from effect #1"])
+  end
+
   it "checks beam me up: a mana cost, only on instants and sorceries (CR 702.196a)" do
     expect(errors_for("types" => ["sorcery"], "abilities" => [{ "beam_me_up" => { "cost" => "3W" } }]))
       .to eq(["abilities[0].beam_me_up.cost: unexpected characters in \"3W\""])

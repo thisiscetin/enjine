@@ -47,7 +47,14 @@ RSpec.describe "Impulse draw, free casts and discover" do
     { "name" => "Deep Probe", "mana_cost" => "{2}", "types" => ["sorcery"],
       "abilities" => [{ "spell" => { "effects" => [{ "discover" => { "amount" => 3 } }] } }] }
   end
-  let(:catalog) { catalog_with(foresight, gambit, annexer, feast, warden, bluff, probe) }
+  let(:dredger) do
+    { "name" => "Grave Prospector", "mana_cost" => "{1}{R}", "types" => ["sorcery"],
+      "abilities" => [{ "spell" => { "effects" => [
+        { "mill" => { "amount" => 1, "to" => "each_opponent" } },
+        { "play_permission" => { "to" => { "result" => 0 }, "zone" => "graveyard" } }
+      ] } }] }
+  end
+  let(:catalog) { catalog_with(foresight, gambit, annexer, feast, warden, bluff, probe, dredger) }
 
   def board(alice: {}, bob: {}, turn: 3, active: "alice")
     build_game(catalog) do
@@ -96,6 +103,24 @@ RSpec.describe "Impulse draw, free casts and discover" do
     expect(game.state.exile).to eq([land])
     skip_to(game, :precombat_main, turn: 6)
     expect(game.state.effects).to be_empty # ended in the cleanup of alice's next turn
+  end
+
+  it "lets a card milled from an opponent's library be cast from their graveyard this turn (CR 601.3, 108.3)" do
+    game = board(alice: { hand: "Grave Prospector", battlefield: %w[Mountain Mountain Mountain] },
+                 bob: { library: ["Lightning Bolt", "Forest"] })
+    cast!(game, "grave_prospector")
+    pass_both(game)
+    bolt = ids_in(game, "bob", :graveyard).first
+    effect = game.state.effects.find { it["kind"] == "permission" }
+    expect(effect).to include("affected" => [bolt], "zone" => "graveyard", "controller" => 0)
+    option = { type: "cast", object: bolt, via: "effect:#{effect["timestamp"]}" }
+    expect(game.legal_options).to include(option)
+    game.submit(option)
+    game.submit(type: "target", target: "player:bob")
+    pay!(game)
+    pass_both(game)
+    expect([game.state.players[1].life, cards(game, ids_in(game, "bob", :graveyard))]).to eq([17, ["lightning_bolt"]])
+    expect(game.legal_options.none? { it[:type] == "cast" }).to be(true) # a new object (CR 400.7)
   end
 
   it "exiles until a nonland card and lets only that card be played this turn" do

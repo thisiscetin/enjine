@@ -702,6 +702,73 @@ RSpec.describe "Real cards: Secrets of Strixhaven, Reality Fracture, Star Trek" 
       expect(chars(game, obj_id(game, "Strixhaven Skycoach")).creature?).to be(true)
     end
 
+    describe "Tablet of Discovery (play_permission zone: graveyard)" do
+      def milled(game) = ids_in(game, "alice", :graveyard).first
+      def land_option(game, id) = game.legal_options.find { it[:type] == "play_land" && it[:object] == id }
+      def cast_option(game, id) = game.legal_options.find { it[:type] == "cast" && it[:object] == id }
+
+      it "mills a land that may be played this turn, using the land play (CR 305.2, 601.3)" do
+        game = cast(board(hand: ["Tablet of Discovery"], mana: { R: 3 }), "Tablet of Discovery")
+        land = milled(game)
+        expect(zone(game, "alice", :graveyard)).to eq(["island"])
+        play(game, land_option(game, land) || raise("no play_land option"))
+        expect(game.state.object(game.state.battlefield.first).card).to eq("island")
+        expect(game.state.players[0].lands_played).to eq(1)
+      end
+
+      it "offers no milled land once the land play is used (CR 305.2)" do
+        game = play_land(board(hand: ["Tablet of Discovery", "Swamp"], mana: { R: 3 }), "Swamp")
+        cast(game, "Tablet of Discovery")
+        expect(land_option(game, milled(game))).to be_nil
+      end
+
+      it "mills an instant that may be cast once; it returns to the graveyard as a new object (CR 400.7)" do
+        game = cast(board(hand: ["Tablet of Discovery"], battlefield: ["Pet Sehlat"], library: ["Unsummon"] + (["Island"] * 9),
+                          mana: { R: 3, U: 4 }), "Tablet of Discovery")
+        spell = milled(game)
+        play(game, cast_option(game, spell) || raise("no cast option"), aim("Pet Sehlat"))
+        expect(zone(game, "alice", :hand)).to include("pet_sehlat")
+        back = milled(game)
+        expect([game.state.object(back).card, back == spell]).to eq(["unsummon", false])
+        expect(cast_option(game, back)).to be_nil
+      end
+
+      it "the permission ends at end of turn (CR 514.2, 611.2a)" do
+        game = cast(board(hand: ["Tablet of Discovery"], battlefield: ["Pet Sehlat"], library: ["Unsummon"] + (["Island"] * 9),
+                          mana: { R: 3 }), "Tablet of Discovery")
+        spell = milled(game)
+        game = advance(game, :upkeep, turn: 5)
+        expect(game.state.effects.none? { it["kind"] == "permission" }).to be(true)
+        expect(cast_option(game, spell)).to be_nil
+      end
+
+      it "the permission ends once the card leaves the graveyard (CR 400.7)" do
+        game = cast(board(hand: ["Tablet of Discovery"], mana: { R: 3 }), "Tablet of Discovery")
+        engine = game.instance_variable_get(:@engine)
+        engine.move!(milled(game), :library, reason: "test")
+        engine.expire_permissions!
+        expect(game.state.effects.none? { it["kind"] == "permission" }).to be(true)
+      end
+
+      it "with an empty library mills nothing and grants nothing" do
+        game = cast(board(hand: ["Tablet of Discovery"], library: [], mana: { R: 3 }), "Tablet of Discovery")
+        expect([zone(game, "alice", :graveyard), game.state.effects.count { it["kind"] == "permission" }]).to eq([[], 0])
+      end
+
+      it "taps for {R}{R} only for instant and sorcery spells (CR 106.6)" do
+        game = board(hand: ["Pet Sehlat"], battlefield: ["Tablet of Discovery"])
+        tablet = obj_id(game, "Tablet of Discovery")
+        refs = game.catalog.fetch("tablet_of_discovery").ability_instances.select { it.ability.mana_ability? }.map(&:ref)
+        game.submit(type: "activate_mana", object: tablet, ability: refs.last)
+        expect(game.state.players[0].restricted_mana.size).to eq(2)
+        expect(game.legal_options.any? { it[:type] == "cast" }).to be(false) # Pet Sehlat: not an instant or sorcery
+        game = board(hand: ["Duel Tactics"], battlefield: ["Tablet of Discovery", "Pet Sehlat"])
+        game.submit(type: "activate_mana", object: obj_id(game, "Tablet of Discovery"), ability: refs.last)
+        cast(game, "Duel Tactics", aim("Pet Sehlat"))
+        expect(zone(game, "alice", :graveyard)).to eq(["duel_tactics"])
+      end
+    end
+
     it "Diary of Dreams collects page counters and draws for less" do
       game = cast(board(hand: ["Unsummon"], battlefield: [["Diary of Dreams", { counters: { "page" => 2 } }], "Pet Sehlat"],
                         mana: { U: 3 }), "Unsummon", aim("Pet Sehlat"))

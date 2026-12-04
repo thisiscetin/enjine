@@ -6075,5 +6075,73 @@
       "set": "fra",
       "number": "252"
     }
+  },
+  {
+    "name": "Tablet of Discovery",
+    "mana_cost": "{2}{R}",
+    "types": [
+      "artifact"
+    ],
+    "abilities": [
+      {
+        "triggered": {
+          "when": {
+            "enters": {}
+          },
+          "effects": [
+            {
+              "mill": {
+                "amount": 1
+              }
+            },
+            {
+              "play_permission": {
+                "to": {
+                  "result": 0
+                },
+                "zone": "graveyard"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "mana": {
+          "cost": [
+            "tap"
+          ],
+          "produce": "{R}"
+        }
+      },
+      {
+        "mana": {
+          "cost": [
+            "tap"
+          ],
+          "produce": "{R}{R}",
+          "spend_only": {
+            "spells": {
+              "any_of": [
+                {
+                  "types": [
+                    "instant"
+                  ]
+                },
+                {
+                  "types": [
+                    "sorcery"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "rarity": "uncommon",
+    "printing": {
+      "set": "sos",
+      "number": "132"
+    }
   }
 ]

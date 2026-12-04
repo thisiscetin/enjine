@@ -5829,5 +5829,65 @@
       "set": "msh",
       "number": "23"
     }
+  },
+  {
+    "name": "Superior Spider-Man",
+    "mana_cost": "{2}{U}{B}",
+    "types": [
+      "creature"
+    ],
+    "supertypes": [
+      "legendary"
+    ],
+    "subtypes": [
+      "spider",
+      "human",
+      "hero"
+    ],
+    "power": 4,
+    "toughness": 4,
+    "abilities": [
+      {
+        "enter_as_copy": {
+          "of": {
+            "graveyard_card": {
+              "any_of": [
+                "creature"
+              ]
+            }
+          },
+          "except": {
+            "name": "Superior Spider-Man",
+            "power": 4,
+            "toughness": 4,
+            "subtypes": [
+              "spider",
+              "human",
+              "hero"
+            ]
+          },
+          "then": [
+            {
+              "reflexive_trigger": {
+                "effects": [
+                  {
+                    "exile": {
+                      "to": {
+                        "triggering": "object"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "rarity": "rare",
+    "printing": {
+      "set": "spm",
+      "number": "155"
+    }
   }
 ]

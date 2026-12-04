@@ -209,20 +209,26 @@ module Enjine
         primitive :effect, :counter_unless_pays,
                   description: "Counter each referenced spell or ability unless its controller pays `mana` (or " \
                                "`waterbend`s that cost, CR 701.67a, or pays the list of costs `cost`) as this " \
-                               "resolves (they choose, and pay like any cost; mana abilities allowed).",
-                  rules: %w[701.6a 118.12a 605.3a 701.67a],
+                               "resolves (they choose, and pay like any cost; mana abilities allowed). With " \
+                               "`exile_instead: true`, a spell countered this way is exiled instead of being put " \
+                               "into its owner's graveyard; if they pay, nothing happens to it.",
+                  rules: %w[701.6a 118.12a 605.3a 701.67a 608.2b 614.1a],
                   params: { "mana" => "mana cost string", "waterbend" => "mana cost string, instead of mana",
-                            "cost" => "list of costs, instead of mana", "to" => "selector (usually {\"target\": 0})" },
+                            "cost" => "list of costs, instead of mana", "to" => "selector (usually {\"target\": 0})",
+                            "exile_instead" => "boolean: \"if that spell is countered this way, exile it instead\"" },
                   example: { "counter_unless_pays" => { "mana" => "{3}", "to" => { "target" => 0 } } }
 
-        def self.keys = %w[mana waterbend cost to if]
+        def self.keys = %w[mana waterbend cost to exile_instead if]
 
-        attr_reader :costs
+        attr_reader :costs, :exile_instead
 
-        def setup(params, errors, path) = @costs = parse_payment(params, errors, path)
+        def setup(params, errors, path)
+          @costs = parse_payment(params, errors, path)
+          @exile_instead = Mechanics.flag_param(params, :exile_instead, errors, path)
+        end
 
         def what = costs_text(costs)
-        def to_s = "counter #{to} unless its controller pays #{what}"
+        def to_s = "counter #{to} unless its controller pays #{what}#{"; if countered this way, exile it instead" if exile_instead}"
 
         def run(engine, ctx, locals)
           return :done unless locals["target"] || condition.nil? || condition.true?(engine, ctx)
@@ -237,7 +243,7 @@ module Enjine
           paid = answers(locals).first["type"] == "pay" && pay_costs(engine, ctx, locals, payer, costs_now(engine, ctx))
           return :wait if paid == :wait
 
-          engine.counter!(target) unless paid == "paid"
+          engine.counter!(target, exile: exile_instead) unless paid == "paid"
           :done
         end
 

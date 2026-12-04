@@ -293,8 +293,9 @@ module Enjine
 
       # CR 701.6a: a countered spell goes to its owner's graveyard; a countered ability ceases to exist.
       # "This spell can't be countered" and "Spells [and abilities] you control can't be countered" win (CR 101.2).
-      # Returns whether it was countered.
-      def counter!(id)
+      # `exile`: "If that spell is countered this way, exile it instead of putting it into its owner's graveyard"
+      # (CR 614.1a). Returns whether it was countered.
+      def counter!(id, exile: false)
         obj = object(id)
         return false if obj.ability? && player_rule?(obj.controller, "abilities_cant_be_countered")
         return false if !obj.ability? && (chars(obj).keyword?(:cant_be_countered) ||
@@ -304,7 +305,7 @@ module Enjine
           emit Events::AbilityCountered.new(object: id, card: obj.card, source: obj.source)
           remove_stack_object!(id)
         else
-          move!(id, :graveyard, reason: "countered")
+          move!(id, exile ? :exile : :graveyard, reason: "countered")
         end
         true
       end

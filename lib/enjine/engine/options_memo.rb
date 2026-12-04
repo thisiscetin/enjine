@@ -44,13 +44,26 @@ module Enjine
       # only lands are asked for):
       # - an exiled card `index` doesn't own can only be played by a permission effect of theirs naming it
       #   (Engine::Permissions#granted_methods; every other method needs them to own the card, CR 108.3);
-      # - while `plain`, a card in a graveyard or library only by an ability of its own (#unplayable_elsewhere?);
+      # - while `plain`, a card in a graveyard or library only by an ability of its own (#unplayable_elsewhere?) or a
+      #   permission effect naming it (a milled card, `play_permission` `zone: "graveyard"`);
       # - for the land options, a card that isn't a land (seen face up, CR 406.3a).
       def unplayable_candidate?(index, obj, plain, land)
         return true if obj.zone == :exile && obj.owner != index && !permission_named_ids(index).include?(obj.id)
 
-        (plain && unplayable_elsewhere?(obj)) || (land && !face_up(obj.id) { chars(obj).land? })
+        (plain && unplayable_elsewhere?(obj) && !permission_named_ids(index).include?(obj.id)) ||
+          (land && !face_up(obj.id) { chars(obj).land? })
       end
+
+      # Cards in other players' graveyards a permission effect of `index` names ("you may play that card",
+      # Engine::Permissions#permission_candidates).
+      def others_graveyard_permitted(index)
+        return [] if state.effects.none? { it["kind"] == "permission" && it["zone"] == "graveyard" }
+
+        permission_named_ids(index).select { (obj = state.objects[it]) && obj.zone == :graveyard && obj.owner != index }
+      end
+
+      # The zone a permission effect's cards are played from (CR 601.3): exile unless it says "graveyard".
+      def permission_zone(effect) = effect["zone"] == "graveyard" ? :graveyard : :exile
 
       # The ids of the objects permission effects of `index` name (Engine::Permissions#granted_methods), once per
       # decision.

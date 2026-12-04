@@ -113,6 +113,14 @@ module Enjine
         fresh.card = copy["card"]
       end
 
+      # CR 603.12: the follow-up of an "enter as a copy" ability ("When you do, exile that card"), run once `fresh`
+      # entered as a copy (Abilities::EnterAsCopy#enters_with). Its ability is on the card the permanent really is.
+      def copy_follow_up!(fresh, enters)
+        entry = enters && enters["copy_then"] or return
+        run_follow_ups!("follow_ups" => [entry.merge("card" => own_card(fresh), "controller" => fresh.controller,
+                                                     "source" => fresh.id)])
+      end
+
       # CR 707.12: a copy of a card, created in the zone the card is in (owned by `controller`).
       def create_card_copy!(values, controller, zone)
         card, except = values

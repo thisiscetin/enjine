@@ -8,6 +8,30 @@ change the public API; the stable surface is described in
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-04
+
+### Added
+- `enter_as_copy` may copy a card in a graveyard: `of` takes a `graveyard_card` filter ("you may have this creature
+  enter as a copy of any creature card in a graveyard", CR 707.2, 614.1c), with the same `except` exceptions (CR
+  707.9b), and takes `then`, effects run once it has entered as a copy: a `reflexive_trigger` for "When you do, exile
+  that card" (CR 603.12), where `{"triggering": "object"}` is the copied object. `{"enter_as_copy": {"of":
+  {"graveyard_card": {"any_of": ["creature"]}}, "except": {"name": "Superior Spider-Man", "power": 4, "toughness": 4,
+  "subtypes": ["spider", "human", "hero"]}, "then": [{"reflexive_trigger": {"effects": [{"exile": {"to": {"triggering":
+  "object"}}}]}}]}}`. `with_counters` is rejected with a graveyard filter, and `of` must name permanents or graveyard cards.
+- `play_permission` takes `zone: "graveyard"`: the referenced cards may be played from a graveyard (a milled card,
+  "mill a card. You may play that card this turn": `{"play_permission": {"to": {"result": 0}, "zone": "graveyard"}}`,
+  CR 601.3). A land played this way uses the land play (CR 305.2), and the permission ends at end of turn or once the card
+  leaves the graveyard (CR 400.7, 514.2). It can name a card in another player's graveyard. `while_exiled` is rejected with it.
+- `draw_replacement` takes `plus` (an amount) instead of `amount`: "if you would draw one or more cards, you draw that
+  many cards plus one instead" applies once to an instruction to draw, so "draw two" becomes three, not four
+  (CR 614.11, 121.2, 614.5). It also takes an `if` condition, checked as the draw would happen (CR 604.2): Quantum
+  Riddler is `{"draw_replacement": {"plus": 1, "if": {"hand_size": "you", "at_most": 1}}}`. With a per-card `amount`
+  effect too, the plus applies first, then each card is multiplied (the order used for life and counters, CR 616.1).
+  Draw effects, connive/recruit and the draw step now draw through one draw event (`Engine#draw_cards!`).
+- `counter` and `counter_unless_pays` take `"exile_instead": true`: a spell countered this way is exiled instead of
+  being put into its owner's graveyard (CR 701.6a, 614.1a); if its controller pays, nothing is exiled. No More Lies is
+  `{"counter_unless_pays": {"mana": "{3}", "to": {"target": 0}, "exile_instead": true}}`.
+
 ## [0.6.3] - 2026-11-29
 
 ### Added
@@ -349,7 +373,8 @@ Includes 0.4.0, which was tagged but never published to RubyGems.
 - `enjine` CLI: hot-seat and random play, `--validate`, `--verify`,
   `--random-deck`, save and load.
 
-[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/thisiscetin/enjine/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/thisiscetin/enjine/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/thisiscetin/enjine/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/thisiscetin/enjine/compare/v0.6.0...v0.6.1

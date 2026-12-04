@@ -234,7 +234,7 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | Omniscience | FAIL | 'You may cast spells from your hand without paying their mana costs' as a static permission: no free-cast static ability (cast_free only works while an effect resolves) |
 | Radagast of Rhosgobel | FAIL | 'The first creature spell you cast each turn costs {2} less and can be cast as though it had flash': cost_modifier has no first-spell-each-turn limit and there is no flash-granting permission for spells |
 | Raphael, Most Attitude | FAIL | 'you may play a card exiled with Raphael' (a single card) — play_permission can't limit the permission to one card among the exiled ones |
-| Tablet of Discovery | FAIL | "You may play that card this turn" for a milled card: play_permission only works for cards in exile, not the graveyard |
+| Tablet of Discovery | FAIL | "You may play that card this turn" for a milled card: play_permission only works for cards in exile, not the graveyard (**done, Unreleased**: `play_permission` `zone: "graveyard"`) |
 | Timeline Culler | PARTIAL | 'You may cast this card from your graveyard using its warp ability' is left out: warp works from the hand only |
 | Tinybones, Bauble Burglar | PARTIAL | the play permission for stash cards isn't limited to your turn and doesn't end when Tinybones leaves (play_permission while_exiled per card, not a static ability of Tinybones) |
 
@@ -438,8 +438,8 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | Bloodletter of Aclazotz | PARTIAL | the life-loss doubling is approximated: at the beginning of your upkeep (and when it enters during your turn) damage dealt to an opponent is doubled until end of turn. Non-damage life loss isn't doubled, and the doubling lasts the rest of the turn even if Bloodletter leaves |
 | Draconic Visitor | FAIL | token_replacement replaces every token; no filter for only artifact tokens ('If one or more artifact tokens would be created') |
 | Leyline of the Void | PARTIAL | the opening-hand clause, and the replacement covers only opponents' creatures dying (exile_if_dies) instead of every card going to an opponent's graveyard from anywhere |
-| No More Lies | FAIL | counter_unless_pays can't exile the countered spell instead of putting it into the graveyard |
-| Quantum Riddler | FAIL | conditional draw replacement 'draw that many plus one' (draw_replacement only multiplies per card, no condition) |
+| No More Lies | FAIL | counter_unless_pays can't exile the countered spell instead of putting it into the graveyard (**done, Unreleased**: `exile_instead`) |
+| Quantum Riddler | FAIL | conditional draw replacement 'draw that many plus one' (draw_replacement only multiplies per card, no condition) (**done, Unreleased**: `plus` and `if`) |
 | Rest in Peace | FAIL | Replacement 'if a card or token would be put into a graveyard from anywhere, exile it instead' (exile_if_dies covers only permanents dying) |
 | Wolverine, Fierce Fighter | FAIL | Damage replacement 'that damage is dealt, but all other damage already dealt to him is healed' (damage_replacement has no heal-prior-damage option) |
 | Zhao, the Moon Slayer | PARTIAL | 'Nonbasic lands enter tapped' (no enters-tapped replacement for other permanents) and the conqueror-counter static making nonbasic lands Mountains that lose their other land types and abilities (no land-type-setting static) |
@@ -639,7 +639,7 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | Ardyn, the Usurper | FAIL | token copy 'except it's a 5/5 black Demon' must replace creature types; copy `except.subtypes` only adds subtypes |
 | Face Yourself | FAIL | token copies 'except it has haste and "At the beginning of the end step, if you don't control a planeswalker, sacrifice this creature"': create_token_copy except can't add a triggered ability; also no selector for 'each creature target player controls' |
 | Mockingbird | PARTIAL | it may copy only a creature with mana value 1 or less (as if cast for X=0): the 'mana value <= amount of mana spent to cast this creature' bound can't be computed while choosing the copy (the enter_as_copy filter has no source, so mana_spent reads 0) |
-| Superior Spider-Man | FAIL | enter_as_copy only copies permanents on the battlefield, not a creature card in a graveyard (plus 'when you do, exile that card') |
+| Superior Spider-Man | FAIL | enter_as_copy only copies permanents on the battlefield, not a creature card in a graveyard (plus 'when you do, exile that card') (**done, Unreleased**: `enter_as_copy` `graveyard_card` + `then`) |
 
 <a id="26"></a>
 ## 26. Modal (per-turn, up to X, repeat) (4)

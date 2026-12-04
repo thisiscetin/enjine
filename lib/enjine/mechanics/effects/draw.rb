@@ -9,7 +9,7 @@ module Enjine
                                   rules: %w[121.1 121.2], params: { "amount" => "integer", "to" => "selector" },
                                   example: { "draw" => { "amount" => 2 } }
         def self.default_to = "you"
-        def apply(engine, ctx) = players(engine, ctx).each { |i| amount_for(engine, ctx).times { engine.draw!(i) } }
+        def apply(engine, ctx) = players(engine, ctx).each { |i| engine.draw_cards!(i, amount_for(engine, ctx)) }
       end
     end
   end

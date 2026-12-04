@@ -38,7 +38,7 @@ module Enjine
       def skip?(engine) = engine.state.then { it.turn == 1 && it.active == it.starting_player }
 
       def begin(engine)
-        engine.draw!(engine.state.active)
+        engine.draw_cards!(engine.state.active, 1)
         engine.turn_based_actions_done!
       end
     end

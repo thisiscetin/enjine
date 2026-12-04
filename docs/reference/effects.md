@@ -700,13 +700,14 @@ Rules: CR 707.10, CR 707.10a, CR 707.10b, CR 707.10c, CR 707.10f, CR 608.3f
 
 ## counter
 
-Counter each referenced spell or ability: a spell leaves the stack for its owner's graveyard without resolving, an ability ceases to exist. A spell that can't be countered stays.
+Counter each referenced spell or ability: a spell leaves the stack for its owner's graveyard (for exile with `exile_instead: true`) without resolving, an ability ceases to exist. A spell that can't be countered stays.
 
-Rules: CR 701.6a, CR 701.6b, CR 101.2
+Rules: CR 701.6a, CR 701.6b, CR 101.2, CR 614.1a
 
 | Parameter | Description |
 | --- | --- |
 | `to` | selector |
+| `exile_instead` | boolean: "if that spell is countered this way, exile it instead" |
 
 ```json
 {
@@ -738,9 +739,9 @@ Rules: CR 614.1a, CR 614.16, CR 611.2a, CR 122.6, CR 616.1
 
 ## counter_unless_pays
 
-Counter each referenced spell or ability unless its controller pays `mana` (or `waterbend`s that cost, CR 701.67a, or pays the list of costs `cost`) as this resolves (they choose, and pay like any cost; mana abilities allowed).
+Counter each referenced spell or ability unless its controller pays `mana` (or `waterbend`s that cost, CR 701.67a, or pays the list of costs `cost`) as this resolves (they choose, and pay like any cost; mana abilities allowed). With `exile_instead: true`, a spell countered this way is exiled instead of being put into its owner's graveyard; if they pay, nothing happens to it.
 
-Rules: CR 701.6a, CR 118.12a, CR 605.3a, CR 701.67a
+Rules: CR 701.6a, CR 118.12a, CR 605.3a, CR 701.67a, CR 608.2b, CR 614.1a
 
 | Parameter | Description |
 | --- | --- |
@@ -748,6 +749,7 @@ Rules: CR 701.6a, CR 118.12a, CR 605.3a, CR 701.67a
 | `waterbend` | mana cost string, instead of mana |
 | `cost` | list of costs, instead of mana |
 | `to` | selector (usually {"target": 0}) |
+| `exile_instead` | boolean: "if that spell is countered this way, exile it instead" |
 
 ```json
 {
@@ -1727,9 +1729,9 @@ Rules: CR 702.26a, CR 702.26b, CR 702.26d, CR 702.26g, CR 702.26h, CR 502.1, CR 
 
 ## play_permission
 
-A player may play (`play: "play"`, default) or cast (`"cast"`) each referenced exiled card matching `for`/`not_types`, paying its costs and following timing rules, for `duration`: end_of_turn (default), end_of_your_next_turn, until_your_next_end_step, while_exiled or while_you_control_source ("for as long as you control this creature"). With `choose: "one_per_owner"` only one chosen card per owner. `to_player`: who may play it, "controller" (default, the effect's controller), "owner" (the card's owner) or a player selector (a face-down card: only someone who may look at it). `cost_increase`: spells cast this way cost that much generic mana more. `any_mana_type: true`: mana of any type can be spent to cast those spells. `during: "your_turn"`: only during your turn. `waterbend: "mana_value"`: cast it by waterbending {X} rather than paying its mana cost, where X is its mana value.
+A player may play (`play: "play"`, default) or cast (`"cast"`) each referenced exiled card (`zone: "graveyard"`: card in a graveyard) matching `for`/`not_types`, paying its costs and following timing rules (a land uses a land play), for `duration`: end_of_turn (default), end_of_your_next_turn, until_your_next_end_step, while_exiled or while_you_control_source ("for as long as you control this creature"). With `choose: "one_per_owner"` only one chosen card per owner. `to_player`: who may play it, "controller" (default, the effect's controller), "owner" (the card's owner) or a player selector (a face-down card: only someone who may look at it). `cost_increase`: spells cast this way cost that much generic mana more. `any_mana_type: true`: mana of any type can be spent to cast those spells. `during: "your_turn"`: only during your turn. `waterbend: "mana_value"`: cast it by waterbending {X} rather than paying its mana cost, where X is its mana value.
 
-Rules: CR 611.2a, CR 611.2b, CR 601.3, CR 305.1, CR 400.7, CR 514.2, CR 601.2f, CR 108.3, CR 406.3b, CR 609.4b, CR 118.9, CR 701.67a
+Rules: CR 611.2a, CR 611.2b, CR 601.3, CR 305.1, CR 305.2, CR 400.7, CR 514.2, CR 601.2f, CR 108.3, CR 406.3b, CR 609.4b, CR 118.9, CR 701.67a
 
 | Parameter | Description |
 | --- | --- |
@@ -1745,6 +1747,7 @@ Rules: CR 611.2a, CR 611.2b, CR 601.3, CR 305.1, CR 400.7, CR 514.2, CR 601.2f, 
 | `exile_instead` | true or a card spec: if a spell cast this way (matching it) would be put into a graveyard, it's exiled instead (CR 614.1a) |
 | `during` | your_turn |
 | `waterbend` | mana_value |
+| `zone` | exile (default) | graveyard: where the referenced cards are |
 
 ```json
 {

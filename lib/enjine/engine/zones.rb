@@ -148,6 +148,7 @@ module Enjine
         prepare!(fresh) if to == :battlefield && data["enters"]["prepared"] # "enters prepared" (CR 723.3a)
         room_entered!(fresh, old) if to == :battlefield # CR 709.5d, 709.5h (Engine::Rooms)
         run_follow_ups!(data, "object" => fresh.id) # "exile it instead. When you do, ..." (Engine::FollowUps)
+        copy_follow_up!(fresh, data["enters"]) if to == :battlefield # "When you do, exile that card" (Engine::Copies)
         fresh
       end
 
@@ -246,6 +247,7 @@ module Enjine
         emit Events::ZoneChanged.new(card: definition.id, old_id: nil, new_id: obj.id, owner: name(controller),
                                      from: "none", to: "battlefield", reason: "create_token")
         prepare!(obj) if enters["prepared"] # CR 723.3a (Engine::Faces)
+        copy_follow_up!(obj, enters) # CR 603.12 (Engine::Copies)
         obj
       end
 
@@ -258,6 +260,14 @@ module Enjine
           create_token!(definition, controller, memory: memory && Snapshot.deep_copy(memory), replaced: true, **)
         end
         definition
+      end
+
+      # An instruction to draw `count` cards (CR 121.2): "if you would draw one or more cards" replacements apply
+      # once to it (Replacements.drawing_cards!, CR 614.11), then the cards are drawn one at a time.
+      def draw_cards!(index, count)
+        return unless count.positive?
+
+        propose("draw_cards", { "player" => index, "count" => count }).data["count"].times { draw!(index) }
       end
 
       # CR 121.2: one card at a time. A replacement may turn one draw into several (CR 614.11); those

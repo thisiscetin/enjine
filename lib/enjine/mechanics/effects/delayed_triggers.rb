@@ -110,9 +110,10 @@ module Enjine
         def to_s = "reflexive: #{delayed_ability}"
 
         def apply(engine, ctx)
-          # Created by a replacement's follow-up (Engine::FollowUps), its spell may be long gone: its card is remembered.
+          # Created by a replacement's follow-up (Engine::FollowUps), its spell may be long gone: its card is remembered,
+          # and is the card the ability is on (a permanent that entered as a copy has another card, Engine::Copies).
           memory = Selector.memory(engine, ctx)
-          card = engine.find_object(ctx.object)&.card || memory["source_card"]
+          card = memory["source_card"] || engine.find_object(ctx.object)&.card
           source = { "id" => ctx.source, "card" => card, "controller" => ctx.controller, "ability" => ref }
           results = Snapshot.deep_copy(DelayedTrigger.linked(ctx.results, @results_count, []))
           engine.queue_pending_trigger!(source, nil, { "results" => results,
