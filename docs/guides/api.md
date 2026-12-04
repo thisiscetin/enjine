@@ -307,6 +307,9 @@ game.submit(type: "activate_mana", object: "mountain#3",
 game.submit(type: "pay_mana", mana: "R")                    # pay_cost: spend it -> the spell is cast
 ```
 
+A mana ability whose mana is chosen as it's activated has one option per choice (`mana: "{G}"`), and one whose cost
+taps another permanent ("{T}, Tap an untapped creature you control") has one per permanent it could tap (`tap: id`).
+
 Depending on the card, the engine also asks for modes (`choose_mode`), X
 (`choose_x`), kicker (`choose_kicker`), the number of targets
 (`choose_target_count`), how to divide damage (`distribute`), or which permanent

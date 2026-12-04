@@ -121,6 +121,7 @@ module Enjine
         frame["remaining"] = after_paying(frame["remaining"], slot)
         (frame["spent"] ||= []) << type # what was spent matters later (sunburst, CR 702.44a; 609.4b: its real type)
         (frame["spent_from"] ||= []) << entry["from"] if entry&.key?("from") # "if mana from a Treasure was spent"
+        frame["uncounterable"] = true if frame["kind"] == "spell" && Mechanics::SpendOnly.uncounterable?(entry) # CR 106.6, 101.2
         (frame["refund"] ||= []) << { "mana" => type, (restricted ? "restricted" : "source") => entry }.compact # #refund_payment!
         emit Events::ManaPaid.new(player: name(frame["player"]), mana: "{#{type}}", object: frame["object"])
         ask!(nil)
@@ -168,10 +169,11 @@ module Enjine
         purpose = payment_purpose(frame)
         sources = all_mana_sources(frame["player"]).reject do |id, ref|
           spend_only = chars(id).ability(ref).spend_only
-          reserved_for_cost?(frame, id, ref) || (spend_only && !spend_only.allows?(self, purpose))
+          reserved_for_cost?(frame, id, ref) || (spend_only && !spend_only.bound(self, id).allows?(self, purpose))
         end
         mana_activation_options(sources).select do |option|
           id = option[:object]
+          next false if option[:tap] && reserved_helper?(frame, option[:tap]) # Engine::ManaHelpers
           next !frame["irreversible"] && !irreversible_mana_ability?(id, option[:ability]) if chars(id).ability(option[:ability]).mana_cost
 
           (!frame["irreversible"] && !irreversible_mana_ability?(id, option[:ability])) ||
@@ -181,6 +183,9 @@ module Enjine
 
       # A mana ability that can't be undone (Abilities::ManaAbility#irreversible?).
       def irreversible_mana_ability?(id, ref) = chars(id).ability(ref).irreversible?
+
+      # A permanent the spell or ability being paid for still needs, which a mana ability can't tap for its cost.
+      def reserved_helper?(frame, id) = id == payment_excluded_source(frame) || payment_reserved(frame).include?(id)
 
       def reserved_for_cost?(frame, id, ref)
         return true if id == payment_excluded_source(frame)
@@ -206,11 +211,11 @@ module Enjine
         pool = player(frame["player"]).mana_pool.dup
         rest = player(frame["player"]).restricted_mana
         if ability.spend_only
-          rest += produced.map { { "mana" => it.to_s, "spend_only" => ability.spend_only.data } }
+          rest += produced.map { { "mana" => it.to_s, "spend_only" => ability.spend_only.bound(self, id).data } }
         else
           produced.each { pool[it] += 1 }
         end
-        used = [id, tapped_granter(option[:ability], ability)].compact
+        used = [id, tapped_granter(option[:ability], ability), option[:tap]].compact
         later = units_after_activating(id, option[:ability], ability) # ManaSources: it may be activated again
         payable_with?(frame, remaining_cost(frame["remaining"]), pool, payment_reserved(frame) + used, restricted: rest, extra: later)
       end
@@ -218,14 +223,14 @@ module Enjine
       # CR 605.3: activating a mana ability while paying. One whose costs include more than {T} (a
       # sacrifice, life, a discard) can't be undone, so the payment stops being cancellable. Tapping the
       # permanent that granted it can (CR 734.1: it is untapped with the source).
-      def tap_for_payment!(id, ability_ref, mana = nil)
+      def tap_for_payment!(id, ability_ref, mana = nil, helper = nil)
         frame = payment
         frame["irreversible"] = true if irreversible_mana_ability?(id, ability_ref)
         granter = tapped_granter(ability_ref, chars(id).ability(ability_ref))
-        activate_mana_ability!(frame["player"], id, ability_ref, mana)
-        frame["tapped"] << id
-        frame["tapped"] << granter if granter
-        (frame["mana_tapped"] ||= []).push(*[id, granter].compact) # kept tapped by #refund_payment!
+        activate_mana_ability!(frame["player"], id, ability_ref, mana, helper)
+        tapped = [id, granter, helper].compact # the helper tapped for its cost (Engine::ManaHelpers)
+        frame["tapped"].push(*tapped)
+        (frame["mana_tapped"] ||= []).push(*tapped) # kept tapped by #refund_payment!
         ask!(nil)
       end
 
@@ -292,13 +297,14 @@ module Enjine
       # ---- countering (CR 701.6) ----------------------------------------------------------------
 
       # CR 701.6a: a countered spell goes to its owner's graveyard; a countered ability ceases to exist.
-      # "This spell can't be countered" and "Spells [and abilities] you control can't be countered" win (CR 101.2).
+      # "This spell can't be countered", "Spells [and abilities] you control can't be countered" and a spell cast with mana
+      # whose rider says so (memory "cant_be_countered", CR 106.6) win (CR 101.2).
       # `exile`: "If that spell is countered this way, exile it instead of putting it into its owner's graveyard"
       # (CR 614.1a). Returns whether it was countered.
       def counter!(id, exile: false)
         obj = object(id)
         return false if obj.ability? && player_rule?(obj.controller, "abilities_cant_be_countered")
-        return false if !obj.ability? && (chars(obj).keyword?(:cant_be_countered) ||
+        return false if !obj.ability? && (chars(obj).keyword?(:cant_be_countered) || obj.memory["cant_be_countered"] ||
                                           player_rule?(obj.controller, "spells_cant_be_countered", obj))
 
         if obj.ability?

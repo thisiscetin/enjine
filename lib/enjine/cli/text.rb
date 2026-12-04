@@ -159,7 +159,8 @@ module Enjine
         when "activate" then "Activate #{name_of(opt[:object])}: #{ability_text(opt[:object], opt[:ability])}"
         when "special_action" then "#{ability_text(opt[:object], opt[:ability])}: #{name_of(opt[:object])} (special action)"
         when "activate_mana"
-          "Tap #{name_of(opt[:object])} for #{opt[:mana] || "mana"} (#{ability_text(opt[:object], opt[:ability])})"
+          "Tap #{name_of(opt[:object])}#{" and #{name_of(opt[:tap])}" if opt[:tap]} for #{opt[:mana] || "mana"} " \
+          "(#{ability_text(opt[:object], opt[:ability])})"
         when "pay_mana"
           "Pay {#{opt[:mana]}} from mana pool#{" (restricted)" if opt[:restricted]}#{" (made by an artifact)" if opt[:from]}"
         when "target" then "Target #{name_of(opt[:target])}"

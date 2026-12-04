@@ -106,6 +106,16 @@ Rules: CR 603.2d, CR 119.9, CR 607.2d
 }
 ```
 
+## bargain
+
+Bargain: as you cast this spell you may sacrifice an artifact, enchantment or token (announced with the `choose_kicker` decision, the permanent chosen with `choose_cost`; the spell isn't kicked). `{"cast_with": "bargain"}` holds if it was bargained.
+
+Rules: CR 702.166a, CR 702.166b, CR 702.166c, CR 601.2b, CR 601.2h, CR 701.21a
+
+```json
+"bargain"
+```
+
 ## beam_me_up
 
 You may cast this instant or sorcery card from your graveyard for `cost` plus returning a creature you control to its owner's hand, instead of its mana cost. If you do, it's exiled whenever it would leave the stack. Offered as a cast option with `via: "beam:<ref>"`.
@@ -436,9 +446,9 @@ Rules: CR 717.2a, CR 717.2b, CR 717.2d, CR 717.3, CR 602.5d
 
 ## cost_modifier
 
-While on the battlefield: spells cast by `caster` (you, opponent or any; default you) whose card types match `spells` ({"any_of": [types], "not": [types]}, default all spells; `subtypes`, `colors` and `name` narrow it: "Dragon spells", "red spells"; `"subtypes": "chosen"`: of the type chosen for this permanent, `"name": "chosen"`: with the name its source chose) cost `reduce` less or `increase` more generic mana. `from` / `not_from`: only spells cast from (not from) that zone (hand | graveyard | exile | library | outside).
+While on the battlefield: spells cast by `caster` (you, opponent or any; default you) whose card types match `spells` ({"any_of": [types], "not": [types]}, default all spells; `subtypes`, `colors` and `name` narrow it: "Dragon spells", "red spells"; `"subtypes": "chosen"`: of the type chosen for this permanent, `"name": "chosen"`: with the name its source chose; `keywords` / `not_subtypes`: "non-Lemur creature spells with flying") cost `reduce` less or `increase` more generic mana. `from` / `not_from`: only spells cast from (not from) that zone (hand | graveyard | exile | library | outside). `first`: only the first matching spell its caster casts `each_turn` or `each_of_your_turns` (spells cast before this permanent was there count too).
 
-Rules: CR 601.2f, CR 118.7a, CR 604.1, CR 601.2a
+Rules: CR 601.2f, CR 118.7a, CR 604.1, CR 601.2a, CR 601.2i
 
 | Parameter | Description |
 | --- | --- |
@@ -448,6 +458,7 @@ Rules: CR 601.2f, CR 118.7a, CR 604.1, CR 601.2a
 | `increase` | amount |
 | `from` | zone |
 | `not_from` | zone |
+| `first` | each_turn | each_of_your_turns |
 
 ```json
 {
@@ -1267,9 +1278,9 @@ Rules: CR 606.3, CR 606.4, CR 606.5, CR 602.2b
 
 ## mana
 
-An activated mana ability: pay the cost, add the mana to your mana pool immediately. It does not use the stack and can be activated whenever you have priority. `produce`: the fixed mana (`amount` times). Or `color`: `amount` mana (default 1) of one color you choose as you activate it (`"any_one"`) or in any combination of colors (`"any"`); `colors` limits the choice. `"chosen"`: of the color chosen as this entered (choose_color). `spend_only` restricts how the mana can be spent. `only_if`: "Activate only if ...". `limit: "once_each_turn"`: "Activate only once each turn." `add_counters`: it also puts counters on its own source ("Add {C}. Put a point counter on this").
+An activated mana ability: pay the cost, add the mana to your mana pool immediately. It does not use the stack and can be activated whenever you have priority. `produce`: the fixed mana (`amount` times). Or `color`: `amount` mana (default 1) of one color you choose as you activate it (`"any_one"`) or in any combination of colors (`"any"`); `colors` limits the choice. `"chosen"`: of the color chosen as this entered (choose_color). `spend_only` restricts how the mana can be spent (a spec of `"subtypes": "chosen"`: the creature type chosen as this entered; `"cant_be_countered": true`: a spell cast with it can't be countered). `only_if`: "Activate only if ...". `limit: "once_each_turn"`: "Activate only once each turn." `add_counters`: it also puts counters on its own source ("Add {C}. Put a point counter on this"). A `tap_permanents` cost (count 1) taps another permanent you choose as you activate it ("{T}, Tap an untapped creature you control"): each activation option names it (`tap`).
 
-Rules: CR 605.1a, CR 605.3a, CR 605.3b, CR 106.1a, CR 106.4, CR 106.6, CR 607.2d, CR 602.5b, CR 122.1
+Rules: CR 605.1a, CR 605.3a, CR 605.3b, CR 106.1a, CR 106.4, CR 106.6, CR 607.2d, CR 602.5b, CR 122.1, CR 101.2, CR 602.2b, CR 302.6
 
 | Parameter | Description |
 | --- | --- |
@@ -1278,7 +1289,7 @@ Rules: CR 605.1a, CR 605.3a, CR 605.3b, CR 106.1a, CR 106.4, CR 106.6, CR 607.2d
 | `amount` | amount (default 1; with produce: how many times) |
 | `color` | any_one | any | chosen |
 | `colors` | list of colors to choose from (default all five) |
-| `spend_only` | {"spells": card spec, "abilities": card spec, "from" | "not_from": zone} |
+| `spend_only` | {"spells": card spec, "abilities": card spec, "from" | "not_from": zone, "cant_be_countered": true} |
 | `only_if` | condition: it can be activated only while it holds (CR 602.5b) |
 | `limit` | "once_each_turn" (CR 602.5b) |
 | `add_counters` | {"counter": name, "amount": integer (default 1)}: put on this permanent |

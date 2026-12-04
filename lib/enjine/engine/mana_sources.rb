@@ -51,18 +51,21 @@ module Enjine
       def source_units(index, excluded, purpose = nil)
         by_source = Hash.new { |h, k| h[k] = [] }
         repeats = {}
+        deferred = [] # tapping another permanent too (Engine::ManaHelpers)
         all_mana_sources(index).each do |id, ref|
           next if excluded.include?(id)
 
           ability = chars(id).ability(ref)
-          next if ability.mana_cost || (ability.spend_only && !ability.spend_only.allows?(self, purpose))
+          next if ability.mana_cost || (ability.spend_only && !ability.spend_only.bound(self, id).allows?(self, purpose))
           next if (granter = tapped_granter(ref, ability)) && excluded.include?(granter)
+          next deferred << [id, ref, ability] if ManaHelpers.helper_cost(ability.costs)
 
           # Abilities that tap the permanent granting them (CR 602.2b) make mana once among them all.
           by_source[granter ? "granter:#{granter}" : id].concat(ability.outcomes(self, object(id)))
           # CR 605.3a: one without {T} whose costs only remove counters from it can be activated again
           repeats[id] = [repeats.fetch(id, 1), ability.repeats(object(id), mana_ability_costs(ref, ability))].max unless granter
         end
+        add_mana_helper_units!(index, by_source, deferred, excluded) unless deferred.empty?
         units = by_source.flat_map do |key, options|
           Array.new(options.map(&:size).max.to_i * repeats.fetch(key, 1)) { options.flatten.uniq }
         end
@@ -140,27 +143,35 @@ module Enjine
       def mana_activation_options(sources)
         sources.flat_map do |id, ref|
           ability = chars(id).ability(ref)
-          next [{ type: "activate_mana", object: id, ability: ref }] unless ability.choice?
-
-          ability.outcomes(self, object(id)).map { { type: "activate_mana", object: id, ability: ref, mana: Mana.symbols(it) } }
+          options = if ability.choice?
+                      ability.outcomes(self, object(id)).map { { type: "activate_mana", object: id, ability: ref, mana: Mana.symbols(it) } }
+                    else
+                      [{ type: "activate_mana", object: id, ability: ref }]
+                    end
+          with_mana_helpers(options, id, ref, ability) # `tap`: the permanent tapped for its cost (Engine::ManaHelpers)
         end
       end
 
       # CR 605.3: pay the ability's costs and add its mana immediately. Shared by priority and payment.
       # `mana`: the mana chosen as it was activated (an option's "mana"). Restricted mana keeps its
       # restriction in the pool (CR 106.6).
-      def activate_mana_ability!(index, id, ability_ref, mana = nil)
+      def activate_mana_ability!(index, id, ability_ref, mana = nil, helper = nil)
         obj = object(id)
         ability = chars(obj).ability(ability_ref) or raise ArgumentError, "#{id} has no ability #{ability_ref}"
+        costs = mana_ability_costs(ability_ref, ability)
+        check_mana_helper!(obj, costs, helper) # Engine::ManaHelpers
         chosen = mana && Mana.parse_produce(mana, [], "mana")
         from = mana_provenance(id) # before a cost sacrifices it (a Treasure)
         record_activation!("source" => id, "ability" => ability_ref) if ability.per_turn
         pay_from_pool!(index, ability.mana_cost, id) if ability.mana_cost
-        Mechanics::Costs.payment_order(mana_ability_costs(ability_ref, ability)).map(&:first).each do |cost| # CR 601.2h
-          cost.respond_to?(:pay_at_once!) ? cost.pay_at_once!(self, obj) : cost.pay!(self, obj)
+        Mechanics::Costs.payment_order(costs).map(&:first).each do |cost| # CR 601.2h
+          if cost.is_a?(Mechanics::Costs::TapPermanents) then tap!(object(helper)) # the chosen helper (CR 602.2b)
+          elsif cost.respond_to?(:pay_at_once!) then cost.pay_at_once!(self, obj)
+          else cost.pay!(self, obj)
+          end
         end
         produced = chosen || ability.outcomes(self, obj).first # CR 605.3b: a fixed amount is counted as it resolves
-        add_mana!(index, produced, id, restriction: ability.spend_only&.data, from: from)
+        add_mana!(index, produced, id, restriction: ability.spend_only&.bound(self, id)&.data, from: from)
         add_mana_ability_counters!(index, obj, ability)
       end
 

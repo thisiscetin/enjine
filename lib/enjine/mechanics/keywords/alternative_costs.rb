@@ -337,9 +337,10 @@ module Enjine
         KEYWORDS = %w[flashback harmonize mayhem warp evoke web_slinging sneak foretell impending miracle].freeze
         # Optional additional costs announced as the spell is cast (Engine::CastChoices#announce_kicker!):
         # "if this spell was cast using teamwork" (CR 702.194b), "if this spell's additional cost was paid" (CR 118.8b),
-        # "if the gift was promised" (CR 702.174k).
+        # "if the gift was promised" (CR 702.174k), "if this spell was bargained" (CR 702.166b).
         OPTIONAL_TEXT = { "teamwork" => "it was cast using teamwork", "additional_cost" => "its additional cost was paid",
-                          "gift" => "its gift was promised", "offspring" => "its offspring cost was paid" }.freeze
+                          "gift" => "its gift was promised", "offspring" => "its offspring cost was paid",
+                          "bargain" => "it was bargained" }.freeze # CR 702.166b
         OPTIONAL = OPTIONAL_TEXT.keys.freeze
         ZONES = %w[hand graveyard exile library outside].freeze
 

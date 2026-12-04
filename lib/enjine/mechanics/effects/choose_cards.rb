@@ -11,7 +11,7 @@ module Enjine
         include NestedList
 
         PUT = %w[hand graveyard exile battlefield library_top library_bottom discard].freeze
-        ZONES = %w[hand graveyard].freeze
+        ZONES = %w[hand graveyard library].freeze
         REVEAL = %w[chosen all].freeze
         LISTS = %w[then otherwise].freeze
 
@@ -19,7 +19,9 @@ module Enjine
                   description: "You choose `count` (default 1; \"any\": any number; \"all\": every matching card, no " \
                                "choice) cards matching `for` from `from`: a " \
                                "selector (e.g. {\"result\": 0}, the cards an earlier effect milled) or a player's zone, " \
-                               "{\"hand\": selector} / {\"graveyard\": selector}. `optional`: you may choose fewer. Then " \
+                               "{\"hand\": selector} / {\"graveyard\": selector} / {\"library\": selector}, or several of them " \
+                               "(\"search its owner's graveyard, hand, and library\": one choice among them all). `optional`: you " \
+                               "may choose fewer. Then " \
                                "they are put into `put` (`discard`: from a hand, its owner discards them; `tapped` onto the " \
                                "battlefield, under your control; exiled cards `link`ed to the source). `look`: you look at the " \
                                "whole zone first; `reveal`: \"chosen\" reveals what you chose, \"all\" the whole set. " \
@@ -28,9 +30,10 @@ module Enjine
                                "`chooser`: the player who chooses (a player selector, default \"you\"; e.g. " \
                                "\"each_opponent\" or {\"target\": 0}: \"target opponent chooses a card from among " \
                                "them\"); they look at the cards they choose from, and the cards still go where `put` " \
-                               "says under your control.",
-                  rules: %w[701.20a 701.20e 400.7j 608.2c 607.2a 118.12 701.9a 701.9b 608.2d],
-                  params: { "from" => "selector or {\"hand\"|\"graveyard\": player selector}", "for" => "card spec",
+                               "says under your control. Its amount ({\"this_way\": n}) is how many of the cards came from a " \
+                               "hand (\"draws a card for each card exiled from their hand this way\").",
+                  rules: %w[701.20a 701.20e 400.7j 608.2c 607.2a 118.12 701.9a 701.9b 608.2d 701.23a 701.23b],
+                  params: { "from" => "selector or {\"hand\"|\"graveyard\"|\"library\": player selector, ...}", "for" => "card spec",
                             "count" => "integer, \"any\" or \"all\"", "optional" => "boolean", "put" => PUT.join(" | "),
                             "tapped" => "boolean", "link" => "boolean", "look" => "boolean", "random" => "boolean",
                             "reveal" => REVEAL.join(" | "), "then" => "list of effects", "otherwise" => "list of effects",
@@ -44,7 +47,8 @@ module Enjine
         def self.default_to = "you"
 
         def setup(params, errors, path)
-          @from_zone, @from = parse_from(Mechanics.fetch_param(params, :from), errors, path)
+          @from_zones = parse_from(Mechanics.fetch_param(params, :from), errors, path)
+          @from_zone = @from_zones.keys.first if @from_zones.size == 1
           @spec = CardSpec.build(Mechanics.fetch_param(params, :for), errors, "#{path}.for")
           @count = Mechanics.fetch_param(params, :count) || 1
           unless %w[any all].include?(@count) || (@count.is_a?(Integer) && @count.positive?)
@@ -65,22 +69,29 @@ module Enjine
                                                                            results_count: @results_count)
         end
 
+        # {zone => player selector} for one or more players' zones (several are searched as one set, CR 701.23a), or
+        # {nil => selector} for objects.
         def parse_from(raw, errors, path)
-          zone = raw.is_a?(Hash) && raw.size == 1 && ZONES.include?(raw.keys.first.to_s) ? raw.keys.first.to_s : nil
-          inner = zone ? raw.values.first : raw
-          return [zone, nil] if inner.nil? && (errors << "#{path}.from: required")
+          return { nil => nil } if raw.nil? && (errors << "#{path}.from: required")
+          return { nil => build_from(raw, errors, "#{path}.from") } unless raw.is_a?(Hash) && !raw.empty? &&
+                                                                           raw.keys.all? { ZONES.include?(it.to_s) }
 
-          [zone, Selector.build(inner, errors, "#{path}.from#{".#{zone}" if zone}", targets_count: @targets_count,
-                                                                                    results_count: @results_count)]
+          raw.to_h { |zone, inner| [zone.to_s, build_from(inner, errors, "#{path}.from.#{zone}")] }
+        end
+
+        def build_from(raw, errors, path)
+          Selector.build(raw, errors, path, targets_count: @targets_count, results_count: @results_count)
         end
 
         def nested_effects = @lists.values.flatten
 
         def to_s
           many = { "any" => "any number of", "all" => "all" }.fetch(count) { "#{"up to " if @optional}#{count}" }
-          "choose #{many} #{spec}#{" at random" if @flags["random"]} from #{"the #{@from_zone} of " if @from_zone}#{@from} " \
+          "choose #{many} #{spec}#{" at random" if @flags["random"]} from #{from_text} " \
             "→ #{put.tr("_", " ")}#{" (#{@chooser} chooses)" if @chooser}"
         end
+
+        def from_text = @from_zones.map { |zone, from| "#{"the #{zone} of " if zone}#{from}" }.join(", ")
 
         # CR 118.3: as the optional part of a "may", the full number of cards must be available.
         def possible?(engine, ctx) = pool(engine, ctx).size >= (count.is_a?(Integer) ? count : 1)
@@ -128,10 +139,12 @@ module Enjine
         end
 
         def set(engine, ctx)
-          refs = @from.resolve(engine, ctx)
-          return refs.select { engine.state.objects.key?(it) } unless @from_zone
+          @from_zones.flat_map do |zone, from|
+            refs = Array(from&.resolve(engine, ctx))
+            next refs.select { engine.state.objects.key?(it) } unless zone
 
-          refs.filter_map { Filters.player_index(engine, it) }.flat_map { engine.player(it).public_send(@from_zone) }
+            refs.filter_map { Filters.player_index(engine, it) }.flat_map { engine.player(it).public_send(zone) }
+          end.uniq
         end
 
         # Looking at or revealing the whole set happens once, before the choice (CR 701.20a, 701.20e).
@@ -172,6 +185,8 @@ module Enjine
 
         def perform!(engine, ctx, chosen, locals)
           engine.reveal!(ctx.controller, chosen) if @reveal == "chosen"
+          from_hand = chosen.count { engine.state.objects[it]&.zone == :hand }
+          engine.record_amount!(from_hand) if from_hand.positive? # "for each card exiled from their hand this way"
           return enter!(engine, ctx, chosen, locals) if put == "battlefield"
 
           chosen.filter_map { move(engine, ctx, it) }

@@ -90,27 +90,33 @@ module Enjine
       class CostModifier < Primitive
         TYPES = %w[artifact creature enchantment land planeswalker instant sorcery].freeze
         CASTERS = %w[you opponent any].freeze
-        SPEC_KEYS = %w[subtypes colors name].freeze
+        SPEC_KEYS = %w[subtypes colors name keywords not_subtypes].freeze
+        # "The first ... spell you cast each turn / during each of your turns" (CR 601.2f): only a spell no earlier
+        # matching spell of its caster this turn came before.
+        FIRSTS = %w[each_turn each_of_your_turns].freeze
 
         primitive :ability, :cost_modifier,
                   description: "While on the battlefield: spells cast by `caster` (you, opponent or any; default you) " \
                                "whose card types match `spells` ({\"any_of\": [types], \"not\": [types]}, default all " \
                                "spells; `subtypes`, `colors` and `name` narrow it: \"Dragon spells\", \"red spells\"; " \
                                "`\"subtypes\": \"chosen\"`: of the type chosen for this permanent, `\"name\": \"chosen\"`: with the " \
-                               "name its source chose) cost " \
+                               "name its source chose; `keywords` / `not_subtypes`: \"non-Lemur creature spells with " \
+                               "flying\") cost " \
                                "`reduce` less or `increase` more generic mana. `from` / `not_from`: only " \
-                               "spells cast from (not from) that zone (hand | graveyard | exile | library | outside).",
-                  rules: %w[601.2f 118.7a 604.1 601.2a],
+                               "spells cast from (not from) that zone (hand | graveyard | exile | library | outside). " \
+                               "`first`: only the first matching spell its caster casts `each_turn` or " \
+                               "`each_of_your_turns` (spells cast before this permanent was there count too).",
+                  rules: %w[601.2f 118.7a 604.1 601.2a 601.2i],
                   params: { "spells" => "{\"any_of\": [types], \"not\": [types], \"subtypes\": [subtypes], \"colors\": [colors]} " \
                                         "(optional)",
                             "caster" => "you | opponent | any", "reduce" => "amount", "increase" => "amount",
-                            "from" => "zone", "not_from" => "zone" },
+                            "from" => "zone", "not_from" => "zone", "first" => FIRSTS.join(" | ") },
                   example: { "cost_modifier" => { "spells" => { "not" => ["creature"] }, "reduce" => 1 } }
 
         attr_reader :caster, :any_of, :not_types, :amount, :sign
 
         def self.build(params, errors, path, **)
-          Mechanics.check_keys(params, %w[spells caster reduce increase] + CastFrom::KEYS, errors, path)
+          Mechanics.check_keys(params, %w[spells caster reduce increase first] + CastFrom::KEYS, errors, path)
           spells = Mechanics.fetch_param(params, :spells) || {}
           unless spells.is_a?(Hash)
             errors << "#{path}.spells: must be an object"
@@ -124,8 +130,10 @@ module Enjine
           end
           caster = Mechanics.fetch_param(params, :caster) || "you"
           errors << "#{path}.caster: must be one of #{CASTERS.join(", ")}" unless CASTERS.include?(caster)
+          first = Mechanics.fetch_param(params, :first)
+          errors << "#{path}.first: must be one of #{FIRSTS.join(", ")}" unless first.nil? || FIRSTS.include?(first)
           new(caster, lists["any_of"], lists["not"], *build_amount(params, errors, path),
-              zones: CastFrom.build(params, errors, path), spec: build_spec(spells, errors, path))
+              zones: CastFrom.build(params, errors, path), spec: build_spec(spells, errors, path), first: first)
         end
 
         # "Dragon spells", "red spells": the subtypes and colors in `spells`, matched as a card spec.
@@ -143,8 +151,9 @@ module Enjine
           [Amount.build(params[keys.first], errors, "#{path}.#{keys.first}", targets_count: 0), keys.first == "reduce" ? -1 : 1]
         end
 
-        def initialize(caster, any_of, not_types, amount, sign, zones: CastFrom.new(nil, nil), spec: nil)
+        def initialize(caster, any_of, not_types, amount, sign, zones: CastFrom.new(nil, nil), spec: nil, first: nil)
           super()
+          @first = first
           @spec = spec
           @caster = caster
           @any_of = any_of.freeze
@@ -164,24 +173,60 @@ module Enjine
         def change_for(engine, permanent, spell, caster_index)
           return 0 unless caster == "any" || (caster == "you") == (caster_index == permanent.controller)
 
-          chars = engine.chars(spell)
-          types = chars.types
-          return 0 if types.intersect?(not_types) || !(any_of.empty? || types.intersect?(any_of))
-
           ctx = EffectContext.new(permanent.controller, permanent.id, permanent.id, [])
-          return 0 if @spec && !@spec.chars_match?(engine, chars, ctx) # the source's choices: type, name (CR 201.4, 607.2d)
-          return 0 unless @zones.match?(engine.cast_origin(spell))
+          return 0 unless spell_matches?(engine, engine.chars(spell), engine.cast_origin(spell), ctx)
+          return 0 if @first && !first_spell?(engine, caster_index, ctx)
 
           sign * amount.value(engine, ctx)
         end
 
+        # Whether a spell with these characteristics, cast from `zone`, is one it changes.
+        def spell_matches?(engine, chars, zone, ctx)
+          types = chars.types
+          return false if types.intersect?(not_types) || !(any_of.empty? || types.intersect?(any_of))
+          return false if @spec && !@spec.chars_match?(engine, chars, ctx) # the source's choices: type, name (CR 201.4, 607.2d)
+
+          @zones.match?(zone)
+        end
+
+        # "The first ... spell you cast each turn": no spell its caster cast this turn matched, as it was cast
+        # (Engine::TurnHistory "spells_as_cast"; a cancelled cast never counts, CR 601.2i); "during each of your
+        # turns": and it's the caster's turn.
+        def first_spell?(engine, caster_index, ctx)
+          return false if @first == "each_of_your_turns" && engine.state.active != caster_index
+
+          log = engine.turn_log(caster_index)
+          facts = Array(log["spells_as_cast"])
+          zones = Array(log["spells_from"])
+          Array(log["spells"]).each_with_index.none? do |card, i|
+            spell_matches?(engine, CostModifier.as_cast(engine, card, facts[i]), zones[i] || "hand", ctx)
+          end
+        end
+
+        # A spell's characteristics as it was cast (types, subtypes, keywords and colors of the face cast, CR 601.2a);
+        # its printed ones if they weren't recorded.
+        def self.as_cast(engine, card, facts)
+          chars = engine.catalog.fetch(card).printed_characteristics
+          return chars unless facts
+
+          types, subtypes, keywords, colors = facts.map { |list| list.map(&:to_sym) }
+          chars.with(types: types, subtypes: subtypes, keywords: keywords, colors: colors)
+        end
+
+        FIRST_TEXT = { "each_turn" => " each turn", "each_of_your_turns" => " during each of your turns" }.freeze
+
         def to_s
-          narrow = @spec ? [@spec.colors.map(&:to_s), @spec.subtypes.map { it.to_s.capitalize }] : []
+          narrow = []
+          if @spec
+            narrow = [@spec.colors.map(&:to_s), @spec.not_subtypes.map { "non-#{it.to_s.capitalize}" },
+                      @spec.subtypes.map { it.to_s.capitalize }]
+          end
           narrow << "chosen-type" if @spec&.relations&.[]("chosen_subtype")
           kinds = [not_types.map { "non#{it}" }, narrow, any_of.join(" or ")].flatten.reject(&:empty?).join(" ")
           whose = { "you" => "you cast", "opponent" => "your opponents cast", "any" => "" }[caster]
-          "#{[kinds, "spells", whose].reject(&:empty?).join(" ")}#{@zones} cost {#{amount}} " \
-            "#{sign.negative? ? "less" : "more"}"
+          with = " with #{@spec.keywords.join(" or ")}" if @spec && !@spec.keywords.empty?
+          "#{"the first " if @first}#{[kinds, "spells#{with}", whose].reject(&:empty?).join(" ")}#{@zones}" \
+            "#{FIRST_TEXT[@first]} cost {#{amount}} #{sign.negative? ? "less" : "more"}"
         end
       end
     end

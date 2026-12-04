@@ -181,7 +181,7 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | Case of the Uneaten Feast | FAIL | Case mechanic (To solve / Solved, CR 719) not supported; also granting 'you may cast this card from your graveyard' to graveyard cards until end of turn |
 | Clay-Fired Bricks // Cosmium Kiln | FAIL | Craft with artifact (exile this and another artifact / artifact card from graveyard, return transformed) is not supported |
 | Corpses of the Lost | PARTIAL | The end-step trigger ('if you descended this turn, you may pay 1 life; if you do, return this to its owner's hand') is left out: no condition for descend (a permanent card put into your graveyard this turn). |
-| Deadly Cover-Up | FAIL | Collect evidence (CR 701.59) not supported; also searching graveyard/hand/library for cards with that name |
+| Deadly Cover-Up | FAIL | Collect evidence (CR 701.59) not supported; also searching graveyard/hand/library for cards with that name (**done, Unreleased**: `choose_cards` from several zones with `library`, card spec `same_name_as: {"result": n}`) |
 | Doc Aurlock, Grizzled Genius | PARTIAL | 'Plotting cards from your hand costs {2} less' is left out: Enjine has no plot. |
 | Dust Animus | PARTIAL | Plot {1}{W} is left out (no plot in Enjine). 'Enters with two +1/+1 counters and a lifelink counter if you control five or more untapped lands' is an ETB trigger that checks the same condition, because enters_with_counters takes no condition. |
 | Forsaken Miner | PARTIAL | the 'Whenever you commit a crime, you may pay {B}. If you do, return this card from your graveyard to the battlefield' ability: Enjine has no commit-a-crime trigger |
@@ -206,7 +206,7 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | The Enigma Jewel // Locus of Enlightenment | PARTIAL | Craft with four or more nonlands with activated abilities {8}{U} is left out (no craft), so it never transforms; the back face Locus of Enlightenment has none of its abilities (gaining the exiled cards' activated abilities, copying non-mana abilities) |
 | The Mind Stone | FAIL | Harness / ∞ (Infinity Stone) abilities that become active once harnessed are not supported |
 | The Soul Stone | PARTIAL | harness cost 'Exile a creature you control' is paid by sacrificing a creature instead (no exile-a-permanent cost); harnessing is modelled as the Stone gaining the ∞ upkeep trigger for as long as it stays on the battlefield, with the harness ability limited to once (re-harnessing does nothing on the real card) |
-| Torch the Tower | FAIL | Bargain (CR 702.166) not a primitive; and 'if a permanent dealt damage by this spell would die this turn, exile it' needs a replacement conditional on the damage actually being dealt (exile_if_dies on the target ignores prevented damage) |
+| Torch the Tower | FAIL | Bargain (CR 702.166) not a primitive; and 'if a permanent dealt damage by this spell would die this turn, exile it' needs a replacement conditional on the damage actually being dealt (exile_if_dies on the target ignores prevented damage) (**done, Unreleased**: `bargain` and `deal_damage` `exile_if_dies`) |
 | Turn Inside Out | PARTIAL | 'When it dies this turn, manifest dread' is left out (no manifest / face-down 2/2 creatures) |
 | Unholy Annex // Ritual Chamber | PARTIAL | Room layout isn't supported: written as the Unholy Annex half plus a once-only sorcery-speed {3}{B}{B} 'unlock' ability for Ritual Chamber; Ritual Chamber can't be cast on its own and the mana value is always 3 |
 | Urgent Necropsy | PARTIAL | the additional cost 'collect evidence X, where X is the total mana value of the permanents this spell targets' (collect evidence has no primitive), so it is cheaper than printed |
@@ -253,7 +253,7 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | Eluge, the Shoreless Sea | PARTIAL | The cost reduction only takes off generic mana ('{U} (or {1})' becomes {1} per flood land), so it does nothing for a spell with no generic cost. 'The first instant or sorcery each turn' is an amount that becomes 0 once you've cast an instant or sorcery this turn. (Written as reduce = flood lands x (1 - min(1, instants/sorceries you've cast this turn)), where the min is floor((n+99)/100), because divisors must be fixed integers.) Also, a flood land is an Island only while Eluge is on the battlefield (a static on Eluge), not for as long as the counter stays. |
 | Hearth Elemental // Stoke Genius | FAIL | cost reduction counts graveyard cards that 'have an Adventure': no card filter for Adventure cards |
 | Mistrise Village | FAIL | "The next spell you cast this turn can't be countered": no one-shot uncounterable effect for the next spell |
-| Momo, Friendly Flier | FAIL | cost reduction for only the first non-Lemur creature spell with flying cast each turn |
+| Momo, Friendly Flier | FAIL | cost reduction for only the first non-Lemur creature spell with flying cast each turn (**done, Unreleased**: `cost_modifier` `first`, `keywords`, `not_subtypes`) |
 | Radagast of Rhosgobel | FAIL | 'The first creature spell you cast each turn costs {2} less and can be cast as though it had flash': cost_modifier has no first-spell-each-turn limit and there is no flash-granting permission for spells |
 | Sunderflock | FAIL | Cost reduction by "the greatest mana value among Elementals you control": no greatest-mana-value amount |
 | Temur Battlecrier | PARTIAL | the 'During your turn' limit: the cost reduction also applies to spells cast on the opponent's turn (cost_modifier takes no condition) |
@@ -317,8 +317,8 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | Abzan Devotee | FAIL | mana ability with 'Activate only once each turn': mana abilities take no limit (only only_if) |
 | Barrels of Blasting Jelly | FAIL | mana ability with 'Activate only once each turn': mana abilities take no limit (only only_if) |
 | Carnelian Orb of Dragonkind | FAIL | mana-spend rider ('if that mana is spent on a Dragon creature spell, it gains haste') not supported |
-| Cavern of Souls | FAIL | mana that makes the spell it's spent on uncounterable (spend_only has no such rider) |
-| Gene Pollinator | FAIL | Mana ability with a chosen additional cost ('Tap an untapped permanent you control'): mana abilities can't have costs needing a choice |
+| Cavern of Souls | FAIL | mana that makes the spell it's spent on uncounterable (spend_only has no such rider) (**done, Unreleased**: `spend_only` `"subtypes": "chosen"` and `cant_be_countered`) |
+| Gene Pollinator | FAIL | Mana ability with a chosen additional cost ('Tap an untapped permanent you control'): mana abilities can't have costs needing a choice (**done, Unreleased**: `tap_permanents` in a mana ability, option `tap`) |
 | Groundchuck & Dirtbag | FAIL | mana trigger 'Whenever you tap a land for mana, add {G}' (no tapped-for-mana trigger) |
 | Lavaleaper | PARTIAL | 'Whenever a player taps a basic land for mana, that player adds one mana of any type that land produced' (no mana-tapping trigger in Enjine) |
 | Pit of Offerings | PARTIAL | '{T}: Add one mana of any of the exiled cards' colors': no mana ability whose colors come from the cards exiled with it (left out; the land only taps for {C}) |
@@ -326,7 +326,7 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | Raphael, Ninja Destroyer | FAIL | mana that isn't lost as steps and phases end until end of turn (add_mana `until` supports only end_of_combat) |
 | Scene of the Crime | PARTIAL | '{T}, Tap an untapped creature you control: Add one mana of any color': a mana ability's cost can't need a choice (left out) |
 | Secluded Courtyard | PARTIAL | the chosen creature type: the colored mana can be spent on any creature spell or ability of a creature source, not only of the chosen type (card specs can't read a chosen creature type), so the 'choose a creature type' is dropped |
-| Springleaf Drum | FAIL | mana ability cost with a choice (tap an untapped creature) is rejected by validation |
+| Springleaf Drum | FAIL | mana ability cost with a choice (tap an untapped creature) is rejected by validation (**done, Unreleased**: `tap_permanents` in a mana ability, option `tap`) |
 | The Last Agni Kai | FAIL | no effect for keeping unspent red mana as steps and phases end until end of turn |
 
 <a id="7"></a>
@@ -420,7 +420,7 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 | Gnashing of Teeth | FAIL | mode 2 'Creatures target player controls get -1/-1': selector `each` can't be scoped to a targeted player (same gap as Practiced Offense) |
 | Hex Magic | FAIL | 'Exile all the cards from your hand': no selector for every card in a hand (choose_cards 'any' is optional, not all) |
 | Lost in the Maze | PARTIAL | 'Tapped creatures you control have hexproof' is left out (a static ability can't filter on tapped yet); 'X target creatures' may only be creatures an opponent controls (the card can also tap your own creatures, which then get no stun counter): an effect can't put counters on only the targets you don't control |
-| Practiced Offense | FAIL | no selector for 'each creature target player controls' |
+| Practiced Offense | FAIL | no selector for 'each creature target player controls' (**done, Unreleased**: `each` `controller: {"target": n}`) |
 | Settle the Wreckage | FAIL | "all attacking creatures target player controls": selector `each` can't be scoped to a targeted player |
 | Tishana's Tidebinder | FAIL | Selector for the source permanent of a countered (targeted) ability, to make it lose all abilities, does not exist |
 | Turtle Van | FAIL | no target filter for 'creature that crewed it this turn' (and doubling the +1/+1 counters on it) |
@@ -520,7 +520,7 @@ Keyword breakdown: plot 7, craft 4, Case / suspect 3, leyline / opening hand 3, 
 |---|---|---|
 | Ancestral Anger | PARTIAL | X counts only the base 1: no amount for 'the number of cards named Ancestral Anger in your graveyard' (graveyard filters take no name), so the target always gets +1/+0 |
 | Ancient Vendetta | FAIL | Choose a card name; search an opponent's graveyard, hand and library for cards with that name |
-| Deadly Cover-Up | FAIL | Collect evidence (CR 701.59) not supported; also searching graveyard/hand/library for cards with that name |
+| Deadly Cover-Up | FAIL | Collect evidence (CR 701.59) not supported; also searching graveyard/hand/library for cards with that name (**done, Unreleased**: `choose_cards` from several zones with `library`, card spec `same_name_as: {"result": n}`) |
 | Key to the Side-Door | FAIL | cost 'Discard a legendary card with the same name as a legendary permanent you control' (card spec can't compare names with permanents you control) |
 | Maelstrom Pulse | PARTIAL | 'and all other permanents with the same name as that permanent': no same-name filter; only the target is destroyed |
 | Petrified Hamlet | FAIL | Choose a land card name on an ETB trigger; grant mana ability / ban activation for sources with the chosen name (no name filter for chosen names) |

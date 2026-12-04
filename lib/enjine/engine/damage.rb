@@ -12,6 +12,7 @@ module Enjine
 
         data = propose("damage", { "source" => source, "target" => ref, "amount" => amount, "combat" => combat }).data
         dealt = deal_proposed_damage!(source, data, combat, lifelink)
+        yield data["target"] if block_given? && dealt.positive? # who was dealt it (redirected, CR 614.9)
         run_follow_ups!(data) # the rest of a prevention effect (CR 615.5)
         dealt
       end

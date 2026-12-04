@@ -87,7 +87,10 @@ module Enjine
         private
 
         def add(engine, index, produce, ctx)
-          engine.add_mana!(index, produce, ctx.source, restriction: @spend_only&.data, keep_until: @until) unless produce.nil?
+          unless produce.nil?
+            restriction = @spend_only&.bound(engine, ctx.source)&.data # "of the chosen type" (CR 607.2d)
+            engine.add_mana!(index, produce, ctx.source, restriction: restriction, keep_until: @until)
+          end
           :done
         end
       end

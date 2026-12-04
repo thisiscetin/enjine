@@ -278,6 +278,7 @@ module Enjine
         obj.modes = ctx["modes"].dup unless ctx["modes"].empty?
         obj.mana_spent = ctx["spent"].dup if ctx["spent"]
         obj.memory["mana_from"] = Snapshot.deep_copy(ctx["spent_from"]) if ctx["spent_from"] # the sources (ManaSources)
+        obj.memory["cant_be_countered"] = true if ctx["uncounterable"] # mana with that rider was spent (CR 106.6, 101.2)
         record_announcements!(obj, ctx) # kicked (CR 702.33d), division (CR 601.2d), modes chosen before
         record_cast_choices!(obj, ctx) # cost choices; facing a dilemma (CR 700.17)
         waterbent!(ctx) # CR 701.67c (Engine::Waterbending)

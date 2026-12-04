@@ -23,6 +23,8 @@ module Enjine
     #   "each_opponent"                             every opponent
     #   "attached"                                  what the source is attached to ("enchanted creature", CR 303.4m)
     #   {"each": "creature", "controller": "you"}  every matching object (you | opponent | any)
+    #   {"each": "creature", "controller": {"target": 0}}  every matching object the targeted player controls ("each
+    #                                               creature target player controls", CR 608.2b)
     #   {"result": 0}                               what effect 0 of this list moved or created (CR 400.7j)
     #   {"result": 0, "for": card spec}             only those that match ("if the exiled card is a land card")
     #   {"controller_of": selector}                 the controller of each referenced object ("its controller");
@@ -102,15 +104,25 @@ module Enjine
           Mechanics.check_keys(data, %w[target], errors, path)
           new(:target, index)
         elsif data.key?("each")
-          Mechanics.check_keys(data, %w[each controller], errors, path)
-          filter = Mechanics.build_entry(:filter, data["each"], errors, "#{path}.each")
-          controller = data.fetch("controller", "any")
-          errors << "#{path}.controller: must be one of #{CONTROLLERS.join(", ")}" unless CONTROLLERS.include?(controller)
-          new(:each, filter, controller)
+          build_each(data, errors, path, targets_count)
         else
           errors << "#{path}: needs \"target\" or \"each\""
           nil
         end
+      end
+
+      # `controller`: you | opponent | any, or {"target": n}, a targeted player ("each creature target player
+      # controls").
+      def self.build_each(data, errors, path, targets_count)
+        Mechanics.check_keys(data, %w[each controller], errors, path)
+        filter = Mechanics.build_entry(:filter, data["each"], errors, "#{path}.each")
+        controller = data.fetch("controller", "any")
+        if controller.is_a?(Hash) && controller.transform_keys(&:to_s).keys == ["target"]
+          return new(:each, filter, build_hash(controller.transform_keys(&:to_s), errors, "#{path}.controller", targets_count))
+        end
+
+        errors << "#{path}.controller: must be one of #{CONTROLLERS.join(", ")} or {\"target\": n}" unless CONTROLLERS.include?(controller)
+        new(:each, filter, controller)
       end
 
       def initialize(kind, value = nil, controller = nil, spec: nil)
@@ -136,9 +148,7 @@ module Enjine
         when :exiled_for_cost then "the cards exiled to pay its cost"
         when :gift_recipient then "the chosen opponent"
         when :granter then "the permanent granting it"
-        when :each then "each #{value.primitive_name.tr("_",
-                                                        " ")}#{{ "you" => " you control",
-                                                                 "opponent" => " an opponent controls" }[controller]}"
+        when :each then "each #{value.primitive_name.tr("_", " ")}#{controlled_by_text}"
         end
       end
 
@@ -239,10 +249,21 @@ module Enjine
         to && engine.state.battlefield.include?(to) ? [to] : []
       end
 
+      def controlled_by_text
+        return " #{controller} controls" if controller.is_a?(Selector)
+
+        { "you" => " you control", "opponent" => " an opponent controls" }[controller]
+      end
+
+      # With a target player as the controller, what that player controls; nothing once it's an illegal target
+      # (CR 608.2b).
       def each(engine, ctx)
+        players = controller.resolve(engine, ctx).filter_map { Filters.player_index(engine, it) } if controller.is_a?(Selector)
         value.candidates_for(engine, ctx.controller, ctx.source, ctx: ctx).select do |ref|
           index = Filters.player_index(engine, ref)
           owner = index || engine.object(ref).controller
+          next players.include?(owner) if players
+
           controller == "any" || (controller == "you") == (owner == ctx.controller)
         end
       end

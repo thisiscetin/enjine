@@ -8,6 +8,46 @@ change the public API; the stable surface is described in
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-05
+
+### Added
+- `spend_only` reads the creature type chosen for the mana's source (`"subtypes": "chosen"` in its card spec), fixed as
+  the mana is made so pool mana keeps it after the source leaves (CR 607.2d, 106.6), and takes `"cant_be_countered":
+  true`: a spell cast with that mana can't be countered (CR 101.2; the spell remembers it, a copy doesn't). Cavern of
+  Souls is `{"mana": {"cost": ["tap"], "color": "any_one", "spend_only": {"spells": {"types": ["creature"], "subtypes":
+  "chosen"}, "cant_be_countered": true}}}` with `{"choose_creature_type": {}}`.
+- The `each` selector's `controller` takes `{"target": n}`, a targeted player: "put a +1/+1 counter on each creature
+  target player controls" is `{"each": "creature", "controller": {"target": 0}}` (nothing if that player is an illegal
+  target, CR 608.2b). Practiced Offense.
+- `choose_cards` `from` takes a `library` zone, and several zones at once as one choice (`{"graveyard": P, "hand": P,
+  "library": P}`, "search its owner's graveyard, hand, and library", CR 701.23a); its amount (`{"this_way": n}`) is how
+  many of the chosen cards came from a hand. Card specs take `{"same_name_as": {"result": n}}`: the name of a card an
+  earlier effect moved (CR 201.2). Deadly Cover-Up's "exile a card from an opponent's graveyard. Then search its
+  owner's graveyard, hand, and library for any number of cards with that name and exile them. That player shuffles,
+  then draws a card for each card exiled from their hand this way" plays as printed.
+- A mana ability's cost may include `tap_permanents` (count 1): "{T}, Tap an untapped creature you control: Add one
+  mana of any color" (Springleaf Drum: `{"mana": {"cost": ["tap", {"tap_permanents": {"filter": "creature"}}], "color":
+  "any_one"}}`; Gene Pollinator taps any `"permanent"`). The permanent to tap is part of the activation, since a mana
+  ability is paid for at once (CR 605.3a, 602.2b): each `activate_mana` option names it with `tap: id` (one option per
+  permanent and mana choice; permanents that make no mana are listed first). It needn't be untapped since the turn began
+  (CR 302.6), the source can't tap itself for both costs (CR 601.2h), a permanent the spell or ability being paid for
+  still needs can't be tapped for it, and tapping it is rewound with the payment (CR 734.1). Affordability counts each
+  permanent once: tapping a land for the cost only changes the color of its mana.
+- `cost_modifier` takes `first: "each_turn" | "each_of_your_turns"`: only the first matching spell its caster casts
+  each turn (or during each of their turns) is changed; spells cast earlier that turn count even if the permanent wasn't
+  there yet, and a cancelled cast never counts (CR 601.2f, 601.2i). Its `spells` also take `keywords` and `not_subtypes`.
+  Momo, Friendly Flier is `{"cost_modifier": {"spells": {"any_of": ["creature"], "keywords": ["flying"], "not_subtypes":
+  ["lemur"]}, "reduce": 1, "first": "each_of_your_turns"}}`. The turn log keeps each spell's types, subtypes, keywords
+  and colors as cast (`"spells_as_cast"`), so a changeling is a Lemur spell and the face cast is the one matched.
+- Bargain (CR 702.166a-c): `"bargain"` in `abilities`, an optional additional cost (sacrifice an artifact, enchantment
+  or token) announced like kicker (`choose_kicker`, then `choose_cost`); the spell isn't kicked. `{"cast_with":
+  "bargain"}` holds if it was bargained.
+- `deal_damage` takes `"exile_if_dies": true`: "if a permanent dealt damage this way would die this turn, exile it
+  instead" applies only to the permanents actually dealt damage (after prevention and redirection), until end of turn
+  (CR 614.1a, 700.4). Torch the Tower is `"bargain"` plus `{"deal_damage": {"amount": 2, "to": {"target": 0},
+  "exile_if_dies": true, "if": {"not": {"cast_with": "bargain"}}}}`, the same with 3 if bargained, and `{"scry":
+  {"amount": 1, "if": {"cast_with": "bargain"}}}`.
+
 ## [0.6.4] - 2026-12-04
 
 ### Added
@@ -373,7 +413,8 @@ Includes 0.4.0, which was tagged but never published to RubyGems.
 - `enjine` CLI: hot-seat and random play, `--validate`, `--verify`,
   `--random-deck`, save and load.
 
-[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/thisiscetin/enjine/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/thisiscetin/enjine/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/thisiscetin/enjine/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/thisiscetin/enjine/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/thisiscetin/enjine/compare/v0.6.1...v0.6.2

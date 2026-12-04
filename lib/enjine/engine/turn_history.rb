@@ -15,6 +15,7 @@ module Enjine
     # #game_log for the whole game):
     #   "spells"   card ids of spells the player cast       "life_gained" / "life_lost"  totals
     #   "spells_from"  the zone each of those spells was cast from (CR 601.2a), in the same order
+    #   "spells_as_cast"  [types, subtypes, keywords, colors] of each of those spells as cast, in the same order
     #   "lands_played" [card id, zone it was played from] of the lands the player played (CR 305.1)
     #   "entered"  [card id, types, subtypes] of permanents that entered under their control
     #   "died"     [card id, types] of their permanents put into a graveyard from the battlefield
@@ -198,7 +199,14 @@ module Enjine
         index = names.index(event.player)
         (turn_log(index)["spells"] ||= []) << event.card
         (turn_log(index)["spells_from"] ||= []) << ((spell = state.objects[event.object]) ? cast_origin(spell) : "hand")
+        (turn_log(index)["spells_as_cast"] ||= []) << spell_as_cast(spell, event.card) # Abilities::CostModifier "first"
         bump!(game_log(index), "spells", 1)
+      end
+
+      # [types, subtypes, keywords, colors] of a spell as it was cast (CR 601.2a: the face cast).
+      def spell_as_cast(spell, card)
+        current = spell ? chars(spell) : catalog.fetch(card).printed_characteristics
+        [current.types, current.subtypes, current.keywords, current.colors].map { |list| list.map(&:to_s) }
       end
 
       def life_recorded!(event)

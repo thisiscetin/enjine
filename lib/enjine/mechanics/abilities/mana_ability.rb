@@ -11,8 +11,12 @@ module Enjine
     # paid for a cost while a spell or ability resolves (CR 118.12) is neither, so restricted mana can't pay it.
     # `from` / `not_from` a zone limit the spells to those cast from (not from) it ("spend this mana only to cast
     # a spell from anywhere other than your hand": {"not_from": "hand"}; CR 601.2a); alone, they mean spells.
+    # A spec of `"subtypes": "chosen"` reads the creature type chosen for the mana's source (CR 607.2d) as the mana is
+    # made (#bound), so the mana keeps that restriction once in the pool, wherever the source goes (CR 106.6).
+    # `"cant_be_countered": true`: a spell cast with this mana can't be countered (Cavern of Souls, CR 106.6, 101.2).
     class SpendOnly
-      KEYS = (%w[spells abilities] + CastFrom::KEYS).freeze
+      KEYS = (%w[spells abilities cant_be_countered] + CastFrom::KEYS).freeze
+      SPECS = %w[spells abilities].freeze
 
       attr_reader :data
 
@@ -24,9 +28,17 @@ module Enjine
         end
         data = data.transform_keys(&:to_s)
         zones = CastFrom.build(data, errors, path)
-        specs = data.slice("spells", "abilities").to_h { |key, spec| [key, CardSpec.build(spec, errors, "#{path}.#{key}")] }
+        specs = data.slice(*SPECS).to_h { |key, spec| [key, CardSpec.build(spec, errors, "#{path}.#{key}")] }
         specs["spells"] ||= CardSpec.build("card", errors, path) if data.keys.intersect?(CastFrom::KEYS)
+        check_rider(data, specs, errors, path)
         new(data, specs, zones)
+      end
+
+      def self.check_rider(data, specs, errors, path)
+        return unless data.key?("cant_be_countered")
+
+        errors << "#{path}.cant_be_countered: must be true" unless data["cant_be_countered"] == true
+        errors << "#{path}.cant_be_countered: needs \"spells\" (it applies to a spell cast with the mana)" unless specs["spells"]
       end
 
       # The restriction kept on pool mana (plain data, CR 106.6), rebuilt once per distinct data.
@@ -38,7 +50,28 @@ module Enjine
         @data = Snapshot.deep_copy(data).freeze
         @specs = specs.freeze
         @zones = zones
+        @chosen = specs.values.any? { it.relations["chosen_subtype"] }
         freeze
+      end
+
+      # "A spell cast with this mana can't be countered" (CR 106.6, 101.2): Engine::Payment#pay_mana! marks the spell.
+      def cant_be_countered? = @data["cant_be_countered"] == true
+
+      # Whether a spent pool entry (restricted mana, or nil) carries that rider.
+      def self.uncounterable?(entry) = !entry&.[]("spend_only").nil? && from_data(entry["spend_only"]).cant_be_countered?
+
+      # The restriction of mana made by `source`: "of the chosen type" becomes the creature type chosen for it now
+      # (CR 607.2d), so mana in the pool keeps it (CR 106.6). With no type chosen, "chosen" stays and matches nothing
+      # (CardSpec reads no choice without a context).
+      def bound(engine, source)
+        return self unless @chosen
+
+        type = engine.state.objects[source]&.memory&.[]("chosen_type") or return self
+        SpendOnly.from_data(@data.to_h do |key, spec|
+          next [key, spec] unless SPECS.include?(key) && spec.is_a?(Hash) && spec["subtypes"] == "chosen"
+
+          [key, spec.merge("subtypes" => [type])]
+        end)
       end
 
       # `purpose`: {"spell" => id} for a spell being cast, {"ability" => source id} for an ability being
@@ -57,7 +90,7 @@ module Enjine
         parts = []
         parts << "cast #{"#{@specs["spells"]} " unless @specs["spells"].any?}spells#{@zones}" if @specs["spells"]
         parts << "activate abilities of #{@specs["abilities"]}s" if @specs["abilities"]
-        "spend this mana only to #{parts.join(" or ")}"
+        "spend this mana only to #{parts.join(" or ")}#{", and that spell can't be countered" if cant_be_countered?}"
       end
     end
 
@@ -76,15 +109,20 @@ module Enjine
                                "`amount` mana (default 1) of one color you choose as you activate it " \
                                "(`\"any_one\"`) or in any combination of colors (`\"any\"`); `colors` limits " \
                                "the choice. `\"chosen\"`: of the color chosen as this entered (choose_color). " \
-                               "`spend_only` restricts how the mana can be spent. `only_if`: \"Activate only if ...\". " \
+                               "`spend_only` restricts how the mana can be spent (a spec of `\"subtypes\": \"chosen\"`: the creature " \
+                               "type chosen as this entered; `\"cant_be_countered\": true`: a spell cast with it can't be " \
+                               "countered). `only_if`: \"Activate only if ...\". " \
                                "`limit: \"once_each_turn\"`: \"Activate only once each turn.\" `add_counters`: it also " \
-                               "puts counters on its own source (\"Add {C}. Put a point counter on this\").",
-                  rules: %w[605.1a 605.3a 605.3b 106.1a 106.4 106.6 607.2d 602.5b 122.1],
+                               "puts counters on its own source (\"Add {C}. Put a point counter on this\"). A " \
+                               "`tap_permanents` cost (count 1) taps another permanent you choose as you activate it " \
+                               "(\"{T}, Tap an untapped creature you control\"): each activation option names it (`tap`).",
+                  rules: %w[605.1a 605.3a 605.3b 106.1a 106.4 106.6 607.2d 602.5b 122.1 101.2 602.2b 302.6],
                   params: { "cost" => "list of costs (e.g. [\"tap\"])",
                             "produce" => "mana symbols added, e.g. \"{G}\" or \"{C}{C}\"",
                             "amount" => "amount (default 1; with produce: how many times)",
                             "color" => CHOICES.join(" | "), "colors" => "list of colors to choose from (default all five)",
-                            "spend_only" => "{\"spells\": card spec, \"abilities\": card spec, \"from\" | \"not_from\": zone}",
+                            "spend_only" => "{\"spells\": card spec, \"abilities\": card spec, \"from\" | \"not_from\": zone, " \
+                                            "\"cant_be_countered\": true}",
                             "only_if" => "condition: it can be activated only while it holds (CR 602.5b)",
                             "limit" => "\"once_each_turn\" (CR 602.5b)",
                             "add_counters" => "{\"counter\": name, \"amount\": integer (default 1)}: put on this permanent" },
@@ -141,6 +179,9 @@ module Enjine
             if cost.is_a?(Costs::OneOf)
               errors << "#{path}.cost[#{i}]: a mana ability's cost can't be a one_of (a choice between costs, CR 601.2b, " \
                         "isn't supported for mana abilities, which are paid for at once, CR 605.3a)"
+            elsif cost.is_a?(Costs::TapPermanents)
+              # "Tap an untapped creature you control": the permanent is named by the activation (Engine::ManaHelpers)
+              errors << "#{path}.cost[#{i}]: a mana ability can tap only one other permanent (count 1)" unless cost.count == 1
             elsif choosing_cost?(cost)
               errors << "#{path}.cost[#{i}]: a mana ability's cost can't need a choice, X or {2/B}"
             end
@@ -203,16 +244,20 @@ module Enjine
         def activatable?(engine, object, bound = costs)
           return false if @only_if && !@only_if.true?(engine, EffectContext.new(object.controller, object.id, nil, nil))
 
-          bound.all? { |c| c.payable?(engine, object) } && (mana_cost.nil? || engine.pool_covers?(object.controller, mana_cost))
+          bound.all? { |c| c.is_a?(Costs::TapPermanents) || c.payable?(engine, object) } && engine.mana_helper?(object, bound) &&
+            (mana_cost.nil? || engine.pool_covers?(object.controller, mana_cost))
         end
 
         # [counter, amount] it puts on its source as it resolves, or nil.
         attr_reader :add_counters
 
+        # Tapping its source, the granter or another permanent (Engine::ManaHelpers) can be rewound (CR 734.1).
+        def self.rewindable?(cost) = [Costs::Tap, Costs::TapGranter, Costs::TapPermanents].any? { cost.is_a?(it) }
+
         # One whose costs include more than {T} and mana (a sacrifice, life, a discard, removing counters) or that puts
         # counters on its source can't be undone (CR 734.1 rewinds only tapping and mana).
         def irreversible?
-          !add_counters.nil? || costs.any? { !it.is_a?(Costs::Tap) && !it.is_a?(Costs::TapGranter) && !it.mana? }
+          !add_counters.nil? || costs.any? { !ManaAbility.rewindable?(it) && !it.mana? }
         end
 
         # How many times it could be activated in a row now, for affordability: once, unless every cost is removing

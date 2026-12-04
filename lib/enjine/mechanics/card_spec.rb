@@ -23,6 +23,8 @@ module Enjine
     #   {"subtypes": "chosen"}                          of the creature type chosen for the source (CR 607.2d)
     #   {"name": "chosen"}                              with the card name chosen for the source or the resolving
     #                                                   spell (choose_card_name, CR 201.4, 607.2d)
+    #   {"same_name_as": {"result": n}}                 the same name as a card effect n of the list moved ("cards
+    #                                                   with that name", CR 201.2)
     #   {"same_name_as": filter}                        the same name as a permanent the filter matches, e.g. "a
     #                                                   legendary permanent you control" (CR 201.2a)
     # The chosen ones and same_name_as read the context (an EffectContext): the source's choices and its controller.
@@ -67,9 +69,19 @@ module Enjine
       # What the spec compares with its context: the chosen creature type, permanents to share a name with.
       def self.relations_param(data, chosen, errors, path)
         raw = data["same_name_as"]
-        same = raw && Mechanics.build_entry(:filter, raw, errors, "#{path}.same_name_as")
+        result = raw.is_a?(Hash) && raw.key?("result")
+        same = raw && !result && Mechanics.build_entry(:filter, raw, errors, "#{path}.same_name_as")
         { "chosen_subtype" => (true if chosen), "chosen_name" => (true if data["name"] == "chosen"),
-          "same_name_as" => same }.compact
+          "same_name_as" => same || nil, "same_name_as_result" => (result_index(raw, errors, path) if result) }.compact
+      end
+
+      # {"same_name_as": {"result": n}}: the name of a card an earlier effect of the list moved (CR 201.2, 400.7j).
+      # Whether n names an earlier effect is known only where the spec is used; a later one matches nothing.
+      def self.result_index(raw, errors, path)
+        Mechanics.check_keys(raw, %w[result], errors, "#{path}.same_name_as")
+        index = raw["result"]
+        errors << "#{path}.same_name_as.result: must be an effect index (0 or more)" unless index.is_a?(Integer) && index >= 0
+        index.to_i
       end
 
       def self.colors_param(data, errors, path)
@@ -206,6 +218,7 @@ module Enjine
 
         text = (type_words.map { it.to_s.tr("_", " ") } + ["card"]).join(" ") + quality_words
         text += " with the same name as a #{relations["same_name_as"]}" if relations["same_name_as"]
+        text += " with the same name as the card from effect ##{relations["same_name_as_result"] + 1}" if relations["same_name_as_result"]
         text += " with the chosen name" if relations["chosen_name"]
         bounds = { "mana value" => mana_value, "number of colors" => color_count, "power" => stats["power"] || {},
                    "toughness" => stats["toughness"] || {} }.reject { |_, b| b.empty? }
@@ -245,9 +258,22 @@ module Enjine
           named = Filters.chosen_memory(engine, ctx.source, ctx)["chosen_name"]
           return false unless named && chars.name == named
         end
+        return result_names(engine, ctx).include?(chars.name) if relations["same_name_as_result"]
+
         filter = relations["same_name_as"] or return true
         !chars.name.to_s.empty? && engine.state.battlefield.any? do
           filter.match_for?(engine, it, ctx.controller, ctx.source) && engine.chars(it).name == chars.name
+        end
+      end
+
+      # The names of the cards effect n moved, as they are now, or as the card they were once they've moved again
+      # (CR 400.7); an object with no name shares none (CR 201.2a).
+      def result_names(engine, ctx)
+        Array(ctx.results&.[](relations["same_name_as_result"])).filter_map do |id|
+          obj = engine.state.objects[id]
+          card = obj ? nil : ctx.result_cards&.[](id)
+          name = obj ? engine.chars(obj).name : card && engine.catalog.fetch(card).printed_characteristics.name
+          name unless name.to_s.empty?
         end
       end
 

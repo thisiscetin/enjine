@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Gene Pollinator",
+    "mana_cost": "{G}",
+    "types": ["artifact", "creature"],
+    "subtypes": ["robot", "insect"],
+    "power": 1,
+    "toughness": 2,
+    "abilities": [
+      { "mana": { "cost": ["tap", { "tap_permanents": { "filter": "permanent" } }], "color": "any_one" } }
+    ],
+    "rarity": "common",
+    "printing": { "set": "eoe", "number": "186" }
+  },
+  {
+    "name": "Springleaf Drum",
+    "mana_cost": "{1}",
+    "types": ["artifact"],
+    "abilities": [
+      { "mana": { "cost": ["tap", { "tap_permanents": { "filter": "creature" } }], "color": "any_one" } }
+    ],
+    "rarity": "uncommon",
+    "printing": { "set": "ecl", "number": "260" }
+  },
+  {
+    "name": "Momo, Friendly Flier",
+    "mana_cost": "{W}",
+    "types": ["creature"],
+    "supertypes": ["legendary"],
+    "subtypes": ["lemur", "bat", "ally"],
+    "power": 1,
+    "toughness": 1,
+    "keywords": ["flying"],
+    "abilities": [
+      { "cost_modifier": { "spells": { "any_of": ["creature"], "keywords": ["flying"], "not_subtypes": ["lemur"] },
+                           "reduce": 1, "first": "each_of_your_turns" } },
+      { "triggered": { "when": { "enters": { "subject": { "each": { "creature": { "keywords": ["flying"] } }, "other": true,
+                                                          "controller": "you" } } },
+                       "effects": [{ "pump": { "to": "self", "power": 1, "toughness": 1 } }] } }
+    ],
+    "rarity": "rare",
+    "printing": { "set": "tla", "number": "394" }
+  },
+  {
+    "name": "Torch the Tower",
+    "mana_cost": "{R}",
+    "types": ["instant"],
+    "abilities": [
+      "bargain",
+      { "spell": { "targets": ["creature_or_planeswalker"],
+                   "effects": [
+                     { "deal_damage": { "amount": 2, "to": { "target": 0 }, "exile_if_dies": true,
+                                        "if": { "not": { "cast_with": "bargain" } } } },
+                     { "deal_damage": { "amount": 3, "to": { "target": 0 }, "exile_if_dies": true,
+                                        "if": { "cast_with": "bargain" } } },
+                     { "scry": { "amount": 1, "if": { "cast_with": "bargain" } } }
+                   ] } }
+    ],
+    "rarity": "common",
+    "printing": { "set": "woe", "number": "153" }
+  }
+]

@@ -9,10 +9,19 @@ module Enjine
                   description: "Deal `amount` damage to each referenced creature, planeswalker or player. Damage to a " \
                                "player causes life loss; to a planeswalker removes loyalty counters; to a creature " \
                                "is marked until cleanup. {\"this_way\": n} naming it is the excess damage it dealt " \
-                               "(beyond lethal damage, or a planeswalker's loyalty).",
-                  rules: %w[120.3a 120.3c 120.3e 120.6 120.4a 120.10],
-                  params: { "amount" => "integer", "to" => "selector" },
+                               "(beyond lethal damage, or a planeswalker's loyalty). `exile_if_dies: true`: a permanent " \
+                               "dealt damage this way that would die this turn is exiled instead (not one whose damage " \
+                               "was prevented).",
+                  rules: %w[120.3a 120.3c 120.3e 120.6 120.4a 120.10 614.1a 700.4],
+                  params: { "amount" => "integer", "to" => "selector",
+                            "exile_if_dies" => "true: \"if a permanent dealt damage this way would die this turn, exile it instead\"" },
                   example: { "deal_damage" => { "amount" => 3, "to" => { "target" => 0 } } }
+
+        def self.keys = %w[amount to if exile_if_dies]
+
+        def setup(params, errors, path)
+          @exile_if_dies = Mechanics.flag_param(params, :exile_if_dies, errors, path)
+        end
 
         # The excess damage it deals (beyond lethal damage to a creature, or a planeswalker's loyalty) is
         # what {"this_way": n} reads ("if excess damage was dealt this way", CR 120.4a, 120.10).
@@ -24,11 +33,22 @@ module Enjine
         def apply(engine, ctx)
           n = amount_for(engine, ctx)
           source = ctx.source || ctx.object
+          hit = []
           refs(engine, ctx).each do |ref|
             lethal = engine.lethal_damage(source, ref)
-            engine.record_amount!(engine.excess_damage(lethal, engine.deal_damage!(source, ref, n)))
+            engine.record_amount!(engine.excess_damage(lethal, engine.deal_damage!(source, ref, n) { hit << it }))
           end
+          exile_if_dies!(engine, ctx, hit) if @exile_if_dies
         end
+
+        # "If a permanent dealt damage this way would die this turn, exile it instead" (CR 614.1a, 700.4): the
+        # permanents actually dealt damage (after prevention and redirection, CR 615, 614.9), until end of turn.
+        def exile_if_dies!(engine, ctx, hit)
+          permanents = hit.uniq.select { engine.state.battlefield.include?(it) }
+          engine.add_continuous_effect!("exile_if_dies", ctx, permanents, {}) unless permanents.empty?
+        end
+
+        def to_s = "#{super}#{"; if a permanent dealt damage this way would die this turn, exile it instead" if @exile_if_dies}"
       end
 
       # "Deals 3 damage divided as you choose among one, two, or three targets" (CR 601.2d): the division was

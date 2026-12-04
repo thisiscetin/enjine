@@ -98,6 +98,7 @@ pool, so tap other sources first:
 | --- | --- |
 | "{T}: Add one mana of any color." | `{ "mana": { "cost": ["tap"], "color": "any_one" } }` |
 | "{T}: Add {R} or {G}." | `{ "mana": { "cost": ["tap"], "color": "any_one", "colors": ["R", "G"] } }` |
+| "{T}, Tap an untapped creature you control: Add one mana of any color." | `{ "mana": { "cost": ["tap", { "tap_permanents": { "filter": "creature" } }], "color": "any_one" } }`: the permanent to tap is named by each activation option (`"tap": id`, CR 605.3a, 602.2b); only one (count 1) |
 | "{T}: Add two mana in any combination of {R} and/or {G}." | `{ "mana": { "cost": ["tap"], "color": "any", "amount": 2, "colors": ["R", "G"] } }` |
 | "{T}: Add {G} for each creature you control." | `{ "mana": { "cost": ["tap"], "produce": "{G}", "amount": { "count": { "each": "creature", "controller": "you" } } } }` |
 | "{T}: Add X mana of any one color, where X is …" | `"color": "any_one", "amount": <amount>` |
@@ -106,6 +107,7 @@ pool, so tap other sources first:
 | "{T}, Remove a charge counter from this: Add one mana of any color." | `{ "mana": { "cost": ["tap", { "remove_counters": { "count": 1, "counter": "charge", "self": true } }], "color": "any_one" } }` (only `self: true` with a named `counter`: no choice; without {T} it may be activated once per counter) |
 | "{T}: Add {C}. Put a point counter on this." | `{ "mana": { "cost": ["tap"], "produce": "{C}", "add_counters": { "counter": "point", "amount": 1 } } }` (`amount` defaults to 1; using it during a payment makes the payment irreversible) |
 | "{T}: Add {C}. Spend this mana only to cast artifact spells or activate abilities of artifacts." | `{ "mana": { "cost": ["tap"], "produce": "{C}", "spend_only": { "spells": { "types": ["artifact"] }, "abilities": { "types": ["artifact"] } } } }` |
+| "As this land enters, choose a creature type. {T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered." (Cavern of Souls) | `{ "choose_creature_type": {} }`, `{ "mana": { "cost": ["tap"], "color": "any_one", "spend_only": { "spells": { "types": ["creature"], "subtypes": "chosen" }, "cant_be_countered": true } } }` |
 
 ```json
 { "name": "Example Lyceum", "types": ["land"],
@@ -118,7 +120,10 @@ card spec (`"card"` for any spell or source). The mana stays in its own part of 
 (`restricted_mana` in the view) and is offered as `{"type": "pay_mana", "mana": "C",
 "restricted": 0}` only while casting a matching spell or activating an ability of a
 matching source; it can't pay a cost asked for while something resolves. `add_mana`
-takes `spend_only` too ("Add {C}{C}. Spend this mana only to cast spells.").
+takes `spend_only` too ("Add {C}{C}. Spend this mana only to cast spells."). A spec of
+`"subtypes": "chosen"` is the creature type chosen for the mana's source, fixed as the mana is made, so the mana
+keeps it after the source leaves (CR 607.2d, 106.6); with no type chosen it pays for nothing. `"cant_be_countered":
+true` (with `spells`): a spell cast with this mana can't be countered (CR 101.2).
 
 ---
 
@@ -286,6 +291,7 @@ whose qualities must all match:
 | `"attached"` | "equipped creature" / "enchanted creature", on an Equipment or Aura |
 | `{ "each": "creature", "controller": "you" }` | "creatures you control", "each creature you control" |
 | `{ "each": "creature", "controller": "opponent" }` | "creatures your opponents control" |
+| `{ "each": "creature", "controller": { "target": 0 } }` | "each creature target player controls" (none if that player is no longer a legal target, CR 608.2b) |
 | `{ "each": "creature" }` | "each creature", "all creatures" |
 | `{ "result": 0 }` | "it" / "that card" / "the token": what effect 0 of the same list moved or created (CR 400.7j) |
 | `"gift_recipient"` | "the chosen player" of a gift (CR 702.174a; see 4.24) |
@@ -414,6 +420,7 @@ See `docs/reference/effects.md` for the generated list. Currently:
 | "Noncreature spells you cast cost {1} less to cast." | `{ "cost_modifier": { "spells": { "not": ["creature"] }, "reduce": 1 } }` |
 | "Spells your opponents cast cost {1} more to cast." | `{ "cost_modifier": { "caster": "opponent", "increase": 1 } }` |
 | "Dragon spells you cast cost {1} less" / "Red spells you cast cost {1} less" | `{ "cost_modifier": { "spells": { "subtypes": ["dragon"] }, "reduce": 1 } }` / `"spells": { "colors": ["R"] }` (combine with `any_of` / `not`) |
+| "The first non-Lemur creature spell with flying you cast during each of your turns costs {1} less to cast." | `{ "cost_modifier": { "spells": { "any_of": ["creature"], "keywords": ["flying"], "not_subtypes": ["lemur"] }, "reduce": 1, "first": "each_of_your_turns" } }` (`"first": "each_turn"`: on any turn) |
 | "This ability costs {1} less to activate for each land you control." | `"cost_reduction": { "amount": {...} }` inside the `activated` ability |
 
 An activated ability without targets that adds mana is a *mana ability* (CR 605.1a):
@@ -681,6 +688,7 @@ Generic shapes (N, [quality] and [zone] stand for whatever the card says):
 | return a [quality] card from your graveyard to your hand; if you can't, [effect] | `{ "choose_cards": { "from": { "graveyard": "you" }, "for": spec, "put": "hand", "otherwise": [ … ] } }` |
 | target opponent reveals their hand; you choose a [quality] card from it; that player discards that card | `{ "choose_cards": { "from": { "hand": { "target": 0 } }, "for": spec, "reveal": "all", "put": "discard" } }` (a discard: discard triggers see it) |
 | look at a player's hand; you may choose a [quality] card; if you do, [effect] | `{ "choose_cards": { "from": { "hand": { "target": 0 } }, "look": true, "for": spec, "optional": true, "put": "exile", "then": [ … ] } }` |
+| exile a card from an opponent's graveyard. Then search its owner's graveyard, hand, and library for any number of cards with that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way (Deadly Cover-Up) | effect 1 `{ "choose_cards": { "from": { "graveyard": "each_opponent" }, "for": "card", "put": "exile" } }`, then `{ "choose_cards": { "from": { "graveyard": P, "hand": P, "library": P }, "for": { "same_name_as": { "result": 1 } }, "count": "any", "look": true, "put": "exile" } }`, `{ "shuffle_library": { "to": P } }`, `{ "draw": { "amount": { "this_way": 2 }, "to": P } }` with P = `{ "controller_of": { "result": 1 } }` (several zones are one choice, CR 701.23a; a `choose_cards` amount is how many came from a hand) |
 | each player sacrifices a [quality] permanent of their choice | `{ "sacrifice_choice": { "filter": filter, "to": { "each": "player" } } }` (`"count": "any"`: any number) |
 | exile a target card in a graveyard; return a target card from your graveyard to your hand | `exile` / `return_to_hand` with a `graveyard_card` target |
 | its owner puts it on the top or bottom of their library, as they choose | `{ "put_in_library": { "to": { "target": 0 }, "position": "owner_choice" } }` |
@@ -1274,6 +1282,8 @@ its seed and decisions, and an exported game continues with the same results.
 | "Exile X artifact cards from your graveyard: … -X/-X" (CR 601.2b) | `{ "exile_from_graveyard": { "count": "X", "card": { "types": ["artifact"] } } }` in the `cost` (X is announced, at most the number of matching cards; also `discard`, `exile_from_hand`) and the amount `"x"` in effects |
 | "As this land enters, you may behold a Jace. If you don't, this land enters tapped." (CR 614.12) | `{ "enters_tapped_unless_behold": { "card": { "subtypes": ["jace"] } } }` (the `enter_choice` option `{type: "behold", object: id}`) |
 | "Gift a Treasure … Return target spell to its owner's hand. If the gift was promised, …" (CR 702.174) | `"gift"` in `abilities`; the gift as the spell's first effect, `{ "create_token": { "token": "Treasure", "to": "gift_recipient", "if": { "cast_with": "gift" } } }`, then the rest (on a permanent: an `enters` trigger with `"if": { "cast_with": "gift" }`) |
+| "Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.) … If this spell was bargained, …" (CR 702.166) | `"bargain"` in `abilities` (announced with `choose_kicker`, the permanent chosen with `choose_cost`); `"if": { "cast_with": "bargain" }` on what the bargained spell does |
+| "… deals 2 damage to target creature. If a permanent dealt damage this way would die this turn, exile it instead." | `{ "deal_damage": { "amount": 2, "to": { "target": 0 }, "exile_if_dies": true } }`: only a permanent actually dealt damage (not one whose damage was prevented, CR 614.1a, 700.4) |
 | "You may discard your hand. If you do, draw …" / "… Draw X cards, where X is the number of cards discarded this way" | `{ "may": { "effects": [{ "discard": { "hand": true } }], "then": [ … ] } }`; X is `{ "this_way": n }` of that effect (n: its position in the list) |
 | "Noncreature spells you cast have improvise." (CR 702.126a) | `{ "spells_have": { "spells": { "not_types": ["creature"] }, "keywords": ["improvise"] } }` (convoke too) |
 | "Counter target spell unless its controller pays {2}. If …, {4} instead" | two `counter_unless_pays` with opposite `if` conditions (`cost` takes a list of costs too) |

@@ -1,0 +1,53 @@
+[
+  {
+    "name": "Cavern of Souls",
+    "types": ["land"],
+    "abilities": [
+      { "choose_creature_type": {} },
+      { "mana": { "cost": ["tap"], "produce": "{C}" } },
+      { "mana": { "cost": ["tap"], "color": "any_one",
+                  "spend_only": { "spells": { "types": ["creature"], "subtypes": "chosen" }, "cant_be_countered": true } } }
+    ],
+    "rarity": "mythic",
+    "printing": { "set": "lci", "number": "269" }
+  },
+  {
+    "name": "Practiced Offense",
+    "mana_cost": "{2}{W}",
+    "types": ["sorcery"],
+    "abilities": [
+      { "spell": { "targets": ["player", "creature"],
+                   "effects": [
+                     { "add_counters": { "counter": "+1/+1", "amount": 1,
+                                         "to": { "each": "creature", "controller": { "target": 0 } } } },
+                     { "choose_option": { "options": ["double_strike", "lifelink"] } },
+                     { "grant": { "keywords": ["double_strike"], "to": { "target": 1 }, "if": { "chosen": "double_strike" } } },
+                     { "grant": { "keywords": ["lifelink"], "to": { "target": 1 }, "if": { "chosen": "lifelink" } } }
+                   ] } },
+      { "flashback": { "cost": "{1}{W}" } }
+    ],
+    "rarity": "rare",
+    "printing": { "set": "sos", "number": "25" }
+  },
+  {
+    "name": "Deadly Cover-Up",
+    "mana_cost": "{3}{B}{B}",
+    "types": ["sorcery"],
+    "abilities": [
+      { "additional_cost": { "cost": [{ "collect_evidence": 6 }], "optional": true } },
+      { "spell": { "effects": [
+        { "destroy": { "to": { "each": "creature" } } },
+        { "choose_cards": { "from": { "graveyard": "each_opponent" }, "for": "card", "put": "exile",
+                            "if": { "cast_with": "additional_cost" } } },
+        { "choose_cards": { "from": { "graveyard": { "controller_of": { "result": 1 } },
+                                      "hand": { "controller_of": { "result": 1 } },
+                                      "library": { "controller_of": { "result": 1 } } },
+                            "for": { "same_name_as": { "result": 1 } }, "count": "any", "look": true, "put": "exile" } },
+        { "shuffle_library": { "to": { "controller_of": { "result": 1 } } } },
+        { "draw": { "amount": { "this_way": 2 }, "to": { "controller_of": { "result": 1 } } } }
+      ] } }
+    ],
+    "rarity": "rare",
+    "printing": { "set": "mkm", "number": "83" }
+  }
+]

@@ -182,7 +182,7 @@ module Enjine
         when "pay_mana" then engine.pay_mana!(option[:mana], option[:restricted], option[:from])
         when "convoke", "improvise" then engine.convoke!(option[:object], option[:type]) # CR 702.51a, 702.126a
         when "waterbend" then engine.waterbend!(option[:object]) # CR 701.67a
-        else engine.tap_for_payment!(option[:object], option[:ability], option[:mana])
+        else engine.tap_for_payment!(option[:object], option[:ability], option[:mana], option[:tap])
         end
       end
     end
